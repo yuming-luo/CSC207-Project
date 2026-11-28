@@ -20,10 +20,20 @@ import view.NavItem;
 import view.SetStudyGoalView;
 import view.ViewStudyHistoryPanel;
 
+import interface_adapter.study_goal_progress.StudyGoalProgressController;
+import interface_adapter.study_goal_progress.StudyGoalProgressPresenter;
+import interface_adapter.study_goal_progress.StudyGoalProgressViewModel;
+
+import use_case.study_goal_progress.StudyGoalMinutesCalculator;
+import use_case.study_goal_progress.StudyGoalProgressInteractor;
+
 import javax.swing.*;
 import java.awt.*;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+
+import javafx.geometry.Pos;
+import javafx.scene.layout.StackPane;
 
 public class ContentBuilder {
     private final SetStudyGoalDataAccessInterface studyGoalDao;
@@ -69,7 +79,39 @@ public class ContentBuilder {
 
         SetStudyGoalView view = new SetStudyGoalView(controller, deleteController, studyGoalViewModel);
 
-        register("Study Goal", studyGoalViewModel.VIEW_NAME, wrapSwing(view));
+        // Study Goal Progress components.
+        StudyGoalProgressViewModel progressViewModel =
+                new StudyGoalProgressViewModel();
+
+        StudyGoalProgressPresenter progressPresenter =
+                new StudyGoalProgressPresenter(progressViewModel);
+
+        StudyGoalMinutesCalculator minutesCalculator =
+                new StudyGoalMinutesCalculator(studySessionDao);
+
+        StudyGoalProgressInteractor progressInteractor =
+                new StudyGoalProgressInteractor(
+                        studyGoalDao,
+                        minutesCalculator,
+                        progressPresenter);
+
+        StudyGoalProgressController progressController =
+                new StudyGoalProgressController(progressInteractor);
+
+// Connect progress components to the existing Swing view.
+        view.bindProgressViewModel(progressViewModel);
+        view.bindProgressController(progressController);
+
+
+        Node studyGoalNode = wrapSwing(view);
+
+// Position the Study Goal content at the top-left.
+        StackPane.setAlignment(studyGoalNode, Pos.TOP_LEFT);
+
+        register("Study Goal",
+                studyGoalViewModel.VIEW_NAME,
+                studyGoalNode);
+
         return this;
     }
 
