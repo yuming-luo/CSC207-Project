@@ -1,125 +1,97 @@
 package view;
 
-import javax.swing.*;
-import javax.swing.event.DocumentEvent;
-import javax.swing.event.DocumentListener;
-import java.awt.*;
-import java.awt.event.ActionEvent;
-import java.awt.event.ActionListener;
-import java.io.IOException;
+import java.io.File;
 
-import api.WeatherData;
+import entity.Weather;
 import interface_adapter.weather_environment.*;
-import use_case.weather_environment.WeatherDataInterface;
-import use_case.weather_environment.WeatherInputBoundary;
-import use_case.weather_environment.WeatherInteractor;
-import use_case.weather_environment.WeatherOutputBoundary;
+import javafx.application.Platform;
+import javafx.geometry.Insets;
+import javafx.geometry.Pos;
+import javafx.scene.control.Button;
+import javafx.scene.control.Label;
+import javafx.scene.control.TextField;
+import javafx.scene.image.Image;
+import javafx.scene.layout.*;
 
-public class WeatherView extends JLayeredPane implements ActionListener, WeatherViewModelListener{
+public class WeatherView extends StackPane implements WeatherViewModelListener{
     private final WeatherViewModel weatherViewModel;
 
-    private final JTextField cityInputField = new JTextField(15);
-    private final JLabel cityErrorField = new JLabel();
+    private final TextField cityInputField = new TextField();
+    private final Label cityErrorField = new Label();
+    private final Button select = new Button("Select");
+    private final Region background = new Region();
 
-    private final JButton select;
     private WeatherController weatherController = null;
 
-    private String weatherImage = "night.jpg";
+    private String weatherImage = "default.jpg";
 
     public WeatherView(WeatherViewModel weatherViewModel) {
         this.weatherViewModel = weatherViewModel;
         this.weatherViewModel.addListener(this);
 
-        this.setPreferredSize(new Dimension(400, 400));
+        this.setPrefSize(400, 400);
+        setBackgroundImage(weatherImage);
 
-        // Create label for background image
-        JLabel backgroundImage = new JLabel();
-        backgroundImage.setIcon(new ImageIcon("images/" + weatherImage));
+        // Foreground components
+        final Label title = new Label("Set Weather");
 
-        backgroundImage.setBounds(0, 0, 400, 400);
+        cityInputField.setPrefColumnCount(15);
+        cityInputField.setPromptText("City");
 
-        // Create a panel for all foreground components
-        JPanel foreground = new JPanel();
+        final HBox cityRow = new HBox(8, new Label("City"), cityInputField);
+        cityRow.setAlignment(Pos.CENTER_RIGHT);
 
-        final JLabel title = new JLabel("Set Weather");
-        title.setAlignmentX(Component.CENTER_ALIGNMENT);
+        cityErrorField.setStyle("-fx-text-fill: #ff6b6b;");
 
-        final WeatherLabelPanel cityName = new WeatherLabelPanel(
-                new JLabel("City"), cityInputField);
-        cityName.setOpaque(false);
+        final VBox controls = new VBox(8, title, cityRow, cityErrorField, select);
+        controls.setAlignment(Pos.BOTTOM_RIGHT);
+        controls.setPadding(new Insets(12));
+        controls.setMaxSize(Region.USE_PREF_SIZE, Region.USE_PREF_SIZE);
+        controls.setStyle("-fx-background-color: rgba(255,255,255,0.6); -fx-background-radius: 12;");
 
-        final JPanel buttons = new JPanel();
-        select = new JButton("select");
-        buttons.add(select);
-        buttons.setOpaque(false);
+        StackPane.setAlignment(controls, Pos.BOTTOM_RIGHT);
+        StackPane.setMargin(controls, new Insets(16));
 
-        cityInputField.getDocument().addDocumentListener(new DocumentListener() {
-
-            private void documentListenerHelper() {
-                final WeatherState currentState = weatherViewModel.getState();
-                currentState.setCity(cityInputField.getText());
-                weatherViewModel.setState(currentState);
-            }
-
-            @Override
-            public void insertUpdate(DocumentEvent e) {
-                documentListenerHelper();
-            }
-
-            @Override
-            public void removeUpdate(DocumentEvent e) {
-                documentListenerHelper();
-            }
-
-            @Override
-            public void changedUpdate(DocumentEvent e) {
-                documentListenerHelper();
-            }
+        cityInputField.textProperty().addListener((obs, oldText, newText) -> {
+            final WeatherState currentState = weatherViewModel.getState();
+            currentState.setCity(newText);
+            weatherViewModel.setState(currentState);
         });
 
-        select.addActionListener(
-                new ActionListener() {
-                    public void actionPerformed(ActionEvent evt) {
+        // Execute Controller on button click and set background
+        select.setOnAction( evt -> {
                         if (evt.getSource().equals(select)) {
                             final WeatherState currentState = weatherViewModel.getState();
 
                             weatherController.execute(currentState.getCity());
-                            weatherImage = currentState.getWeather().getImage();
-                            System.out.println(weatherImage);
-                            backgroundImage.setIcon(new ImageIcon("images/" + weatherImage));
+                            Weather weather = currentState.getWeather();
+                            if (weather != null) {
+                                weatherImage = weather.getImage();
+                                System.out.println(weatherImage);
+                                setBackgroundImage(weatherImage);
+                            }
                         }
-                    }
                 }
         );
 
-        foreground.setLayout(new BoxLayout(foreground, BoxLayout.Y_AXIS));
-
-        foreground.add(title);
-        foreground.add(cityName);
-        foreground.add(cityErrorField);
-        foreground.add(buttons);
-
-        foreground.setBounds(0, 0, 400, 400);
-        foreground.setOpaque(false);
-
-        // layer the foreground onto the background
-        this.add(backgroundImage, Integer.valueOf(0));
-        this.add(foreground, Integer.valueOf(1));
+        getChildren().addAll(background, controls);
 
     }
 
-    /**
-     * React to a button click that results in evt.
-     * @param evt the ActionEvent to react to
-     */
-    public void actionPerformed(ActionEvent evt) {
-        System.out.println("Click " + evt.getActionCommand());
+    private void setBackgroundImage(String imageName) {
+        final Image image = new Image(new File("images/" + imageName).toURI().toString());
+        final BackgroundSize cover = new BackgroundSize(100, 100, true, true, false, true);
+        background.setBackground(new Background(new BackgroundImage(
+                image, BackgroundRepeat.NO_REPEAT, BackgroundRepeat.NO_REPEAT,
+                BackgroundPosition.CENTER, cover)));
     }
 
     @Override
     public void stateChanged() {
-        setFields(weatherViewModel.getState());
-        cityErrorField.setText(weatherViewModel.getState().getWeatherError());
+        Platform.runLater(() -> {
+            setFields(weatherViewModel.getState());
+            cityErrorField.setText(weatherViewModel.getState().getWeatherError());
+        });
     }
 
     private void setFields(WeatherState state) {

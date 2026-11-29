@@ -1,4 +1,3 @@
-
 package interface_adapter.set_study_goal;
 
 import java.beans.PropertyChangeListener;
@@ -8,6 +7,8 @@ import java.beans.PropertyChangeSupport;
  * View model for the Set Study Goal use case.
  */
 public class SetStudyGoalViewModel {
+
+    public static final String VIEW_NAME = "Study Goal";
 
     private SetStudyGoalState state = new SetStudyGoalState();
 

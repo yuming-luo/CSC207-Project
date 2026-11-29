@@ -1,0 +1,13 @@
+# Maven generated files
+target/
+
+# IntelliJ build output
+out/
+
+# Compiled Java files
+*.class
+
+# IntelliJ local files
+*.iml
+
+env
