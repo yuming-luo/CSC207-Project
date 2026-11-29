@@ -20,6 +20,19 @@ import view.NavItem;
 import view.SetStudyGoalView;
 import view.ViewStudyHistoryPanel;
 
+import data_access.InMemoryDailyGoalTargetHistoryDataAccessObject;
+import use_case.study_streak.DailyGoalTargetHistoryDataAccessInterface;
+
+import data_access.InMemoryStudyStreakDataAccessObject;
+
+import interface_adapter.study_streak.StudyStreakController;
+import interface_adapter.study_streak.StudyStreakPresenter;
+import interface_adapter.study_streak.StudyStreakViewModel;
+
+import use_case.study_streak.StudyStreakCalculator;
+import use_case.study_streak.StudyStreakDataAccessInterface;
+import use_case.study_streak.StudyStreakInteractor;
+
 import interface_adapter.study_goal_progress.StudyGoalProgressController;
 import interface_adapter.study_goal_progress.StudyGoalProgressPresenter;
 import interface_adapter.study_goal_progress.StudyGoalProgressViewModel;
@@ -67,14 +80,25 @@ public class ContentBuilder {
     }
 
     public ContentBuilder addStudyGoalView() {
+        // Shared history of DAILY goal target changes.
+        DailyGoalTargetHistoryDataAccessInterface targetHistoryDao =
+                new InMemoryDailyGoalTargetHistoryDataAccessObject();
         SetStudyGoalViewModel studyGoalViewModel = new SetStudyGoalViewModel();
         SetStudyGoalOutputBoundary presenter = new SetStudyGoalPresenter(studyGoalViewModel);
-        SetStudyGoalInteractor interactor = new SetStudyGoalInteractor(studyGoalDao, presenter);
+        SetStudyGoalInteractor interactor =
+                new SetStudyGoalInteractor(
+                        studyGoalDao,
+                        presenter,
+                        targetHistoryDao);
         SetStudyGoalController controller = new SetStudyGoalController(interactor);
 
         // Delete Study Goal components.
         DeleteStudyGoalPresenter deletePresenter = new DeleteStudyGoalPresenter(studyGoalViewModel);
-        DeleteStudyGoalInteractor deleteInteractor = new DeleteStudyGoalInteractor((DeleteStudyGoalDataAccessInterface) studyGoalDao, deletePresenter);
+        DeleteStudyGoalInteractor deleteInteractor =
+                new DeleteStudyGoalInteractor(
+                        (DeleteStudyGoalDataAccessInterface) studyGoalDao,
+                        deletePresenter,
+                        targetHistoryDao);
         DeleteStudyGoalController deleteController = new DeleteStudyGoalController(deleteInteractor);
 
         SetStudyGoalView view = new SetStudyGoalView(controller, deleteController, studyGoalViewModel);
@@ -102,6 +126,35 @@ public class ContentBuilder {
         view.bindProgressViewModel(progressViewModel);
         view.bindProgressController(progressController);
 
+        // Study Streak components.
+        StudyStreakDataAccessInterface streakDao =
+                new InMemoryStudyStreakDataAccessObject();
+
+        StudyStreakViewModel streakViewModel =
+                new StudyStreakViewModel();
+
+        StudyStreakPresenter streakPresenter =
+                new StudyStreakPresenter(streakViewModel);
+
+        StudyStreakCalculator streakCalculator =
+                new StudyStreakCalculator();
+
+
+        StudyStreakInteractor streakInteractor =
+                new StudyStreakInteractor(
+                        streakDao,
+                        studyGoalDao,
+                        minutesCalculator,
+                        streakCalculator,
+                        streakPresenter,
+                        targetHistoryDao);
+
+        StudyStreakController streakController =
+                new StudyStreakController(streakInteractor);
+
+        // Connect streak components to the existing Swing view.
+        view.bindStreakViewModel(streakViewModel);
+        view.bindStreakController(streakController);
 
         Node studyGoalNode = wrapSwing(view);
 
