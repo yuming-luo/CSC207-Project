@@ -24,6 +24,11 @@ import interface_adapter.signup.SignupViewModel;
 import interface_adapter.logout.LogoutController;
 import interface_adapter.logout.LogoutPresenter;
 
+import interface_adapter.logged_in.LoggedInViewModel;
+import interface_adapter.logged_in.ChangePasswordController;
+import interface_adapter.logged_in.ChangePasswordPresenter;
+import use_case.change_password.ChangePasswordInteractor;
+
 import use_case.login.LoginInteractor;
 import use_case.signup.SignupInteractor;
 import use_case.logout.LogoutInteractor;
@@ -74,8 +79,32 @@ public class AuthenticationApp {
             LogoutController logoutController =
                     new LogoutController(logoutInteractor);
 
+            // Initialize change password components
+            LoggedInViewModel loggedInViewModel =
+                    new LoggedInViewModel();
+
+            ChangePasswordPresenter changePasswordPresenter =
+                    new ChangePasswordPresenter(loggedInViewModel);
+
+            ChangePasswordInteractor changePasswordInteractor =
+                    new ChangePasswordInteractor(
+                            userDAO,
+                            changePasswordPresenter,
+                            userFactory
+                    );
+
+            ChangePasswordController changePasswordController =
+                    new ChangePasswordController(
+                            changePasswordInteractor
+                    );
+
             LoggedInView loggedInView =
-                    new LoggedInView(loginViewModel, logoutController);
+                    new LoggedInView(
+                            loginViewModel,
+                            logoutController,
+                            loggedInViewModel,
+                            changePasswordController
+                    );
 
             // Create navigation between signup and login
             CardLayout cardLayout = new CardLayout();

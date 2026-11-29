@@ -5,19 +5,15 @@ import java.time.format.DateTimeParseException;
 
 import java.awt.BorderLayout;
 import java.awt.GridLayout;
-import java.beans.PropertyChangeEvent;
-import java.beans.PropertyChangeListener;
 
 import javax.swing.*;
 import javax.swing.table.DefaultTableModel;
 
-import interface_adapter.view_study_history.ViewStudyHistoryController;
-import interface_adapter.view_study_history.ViewStudyHistoryState;
-import interface_adapter.view_study_history.ViewStudyHistoryViewModel;
+import interface_adapter.view_study_history.*;
 import use_case.view_study_history.StudyHistoryEntry;
 
 public class ViewStudyHistoryPanel extends JPanel
-        implements PropertyChangeListener {
+        implements ViewStudyHistoryViewModelListener {
 
     private final ViewStudyHistoryViewModel viewModel;
     private final ViewStudyHistoryController controller;
@@ -117,7 +113,7 @@ public class ViewStudyHistoryPanel extends JPanel
 
         add(historyPanel, BorderLayout.CENTER);
 
-        viewModel.addPropertyChangeListener(this);
+        viewModel.addListener(this);
 
         updateView();
     }
@@ -143,14 +139,12 @@ public class ViewStudyHistoryPanel extends JPanel
         }
     }
 
-    @Override
-    public void propertyChange(PropertyChangeEvent event) {
-        if ("state".equals(event.getPropertyName())) {
-            updateView();
-        }
-    }
-
     public String getViewName() {
         return ViewStudyHistoryViewModel.VIEW_NAME;
+    }
+
+    @Override
+    public void stateChanged() {
+        updateView();
     }
 }

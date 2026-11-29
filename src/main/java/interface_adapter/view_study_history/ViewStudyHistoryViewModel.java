@@ -1,15 +1,15 @@
 package interface_adapter.view_study_history;
 
-import java.beans.PropertyChangeListener;
-import java.beans.PropertyChangeSupport;
+import java.util.ArrayList;
+import java.util.List;
 
 public class ViewStudyHistoryViewModel {
+
+    private final List<ViewStudyHistoryViewModelListener> listeners = new ArrayList<>();
 
     public static final String VIEW_NAME = "study history";
 
     private ViewStudyHistoryState state = new ViewStudyHistoryState();
-
-    private final PropertyChangeSupport support = new PropertyChangeSupport(this);
 
     public ViewStudyHistoryState getState() {
         return state;
@@ -19,11 +19,13 @@ public class ViewStudyHistoryViewModel {
         this.state = state;
     }
 
-    public void firePropertyChanged() {
-        support.firePropertyChange("state", null, this.state);
+    public void addListener(ViewStudyHistoryViewModelListener listener) {
+        listeners.add(listener);
     }
 
-    public void addPropertyChangeListener(PropertyChangeListener listener) {
-        support.addPropertyChangeListener(listener);
+    public void notifyStateChanged() {
+        for (ViewStudyHistoryViewModelListener listener : listeners) {
+            listener.stateChanged();
+        }
     }
 }
