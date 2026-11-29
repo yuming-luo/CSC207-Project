@@ -78,5 +78,9 @@ public class FocusSessionInteractor implements FocusSessionInputBoundary{
                 this.currentSession.getSessionEndReason(),
                 this.selectedDrink
         );
+        if (this.currentSession == null) {
+            return;
+        }
+        outputBoundary.prepareSuccessView(outputData);
     }
 }

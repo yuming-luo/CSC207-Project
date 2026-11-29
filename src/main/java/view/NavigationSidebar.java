@@ -6,14 +6,14 @@ import javafx.geometry.Pos;
 import javafx.scene.control.Button;
 import javafx.scene.layout.VBox;
 
-public class NavigateSidebar extends VBox {
+public class NavigationSidebar extends VBox {
 
     private boolean expanded = false;
 
     private final Button menuButton = new Button("☰");
     private final VBox navigationButtons = new VBox(10);
 
-    public NavigateSidebar() {
+    public NavigationSidebar() {
         setSpacing(10);
         setPadding(new Insets(10));
         setAlignment(Pos.TOP_LEFT);
@@ -54,4 +54,5 @@ public class NavigateSidebar extends VBox {
         setMinWidth(width);
         setMaxWidth(width);
     }
+
 }
