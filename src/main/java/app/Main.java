@@ -1,6 +1,7 @@
 package app;
 
 
+import data_access.InMemoryFriendsDataAccessObject;
 import data_access.InMemoryStudyGoalDataAccessObject;
 import data_access.InMemoryStudySessionDataAccessObject;
 import data_access.InMemoryUserDataAccessObject;
@@ -11,14 +12,15 @@ import javafx.scene.Scene;
 import javafx.scene.layout.StackPane;
 import javafx.scene.text.Font;
 import javafx.stage.Stage;
-import use_case.login.LoginUserDataAccessInterface;
+import use_case.friends.FriendsDataAccessInterface;
 import use_case.set_study_goal.SetStudyGoalDataAccessInterface;
 import use_case.view_study_history.StudySessionDataAccessInterface;
 import view.ViewManager;
 
 public class Main extends Application {
 
-    private final LoginUserDataAccessInterface userDao = new InMemoryUserDataAccessObject();
+    private final InMemoryUserDataAccessObject userDao = new InMemoryUserDataAccessObject();
+    private final FriendsDataAccessInterface friendsDao = new InMemoryFriendsDataAccessObject(userDao::getUsernames);
     private StackPane root;
 
     @Override
@@ -42,12 +44,13 @@ public class Main extends Application {
         auth.getLoginViewModel().addPropertyChangeListener(event -> {
             if ("state".equals(event.getPropertyName())
                     && auth.getLoginViewModel().getState().isLoggedIn()) {
-                Platform.runLater(this::showApp);
+                String username = auth.getLoginViewModel().getState().getUsername();
+                Platform.runLater(() -> showApp(username));
             }
         });
     }
 
-    private void showApp() {
+    private void showApp(String username) {
         ContentPane content = new ContentPane();
         ViewManagerModel model = new ViewManagerModel();
         new ViewManager(content, model);
@@ -57,7 +60,8 @@ public class Main extends Application {
 
         ContentBuilder builder = new ContentBuilder(content, goalDao, sessionDao)
                 .addStudyGoalView()
-                .addStudyHistoryView();
+                .addStudyHistoryView()
+                .addFriendsView(username, friendsDao);
 
         model.setState(builder.getNavItems().get(0).viewName());
         model.notifyViewChanged();

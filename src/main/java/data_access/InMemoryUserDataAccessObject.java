@@ -2,6 +2,7 @@ package data_access;
 
 import java.util.HashMap;
 import java.util.Map;
+import java.util.List;
 
 import entity.User;
 import use_case.signup.SignupUserDataAccessInterface;
@@ -23,6 +24,11 @@ public class InMemoryUserDataAccessObject
     @Override
     public void save(User user) {
         users.put(user.getUsername(), user);
+    }
+
+    /** Snapshot of registered usernames for the local Friends directory. */
+    public List<String> getUsernames() {
+        return List.copyOf(users.keySet());
     }
 
     @Override

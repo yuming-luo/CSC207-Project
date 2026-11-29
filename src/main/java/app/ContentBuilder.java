@@ -2,6 +2,9 @@ package app;
 
 import interface_adapter.delete_study_goal.DeleteStudyGoalController;
 import interface_adapter.delete_study_goal.DeleteStudyGoalPresenter;
+import interface_adapter.friends.FriendsController;
+import interface_adapter.friends.FriendsPresenter;
+import interface_adapter.friends.FriendsViewModel;
 import interface_adapter.set_study_goal.SetStudyGoalController;
 import interface_adapter.set_study_goal.SetStudyGoalPresenter;
 import interface_adapter.set_study_goal.SetStudyGoalViewModel;
@@ -16,6 +19,9 @@ import use_case.set_study_goal.SetStudyGoalDataAccessInterface;
 import use_case.set_study_goal.SetStudyGoalInteractor;
 import use_case.set_study_goal.SetStudyGoalOutputBoundary;
 import use_case.view_study_history.*;
+import use_case.friends.FriendsDataAccessInterface;
+import use_case.friends.FriendsInteractor;
+import view.FriendsView;
 import view.NavItem;
 import view.SetStudyGoalView;
 import view.ViewStudyHistoryPanel;
@@ -165,6 +171,16 @@ public class ContentBuilder {
                 studyGoalViewModel.VIEW_NAME,
                 studyGoalNode);
 
+        return this;
+    }
+
+    public ContentBuilder addFriendsView(String username, FriendsDataAccessInterface dataAccess) {
+        FriendsViewModel viewModel = new FriendsViewModel();
+        FriendsPresenter presenter = new FriendsPresenter(viewModel);
+        FriendsController controller = new FriendsController(new FriendsInteractor(username, dataAccess, presenter));
+        SwingNode node = new SwingNode();
+        SwingUtilities.invokeLater(() -> node.setContent(new FriendsView(controller, viewModel)));
+        register("Friends", FriendsViewModel.VIEW_NAME, node);
         return this;
     }
 
