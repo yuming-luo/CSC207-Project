@@ -23,7 +23,10 @@ public class StudyStreakInteractor implements StudyStreakInputBoundary {
     private final StudyStreakCalculator streakCalculator;
     private final StudyStreakOutputBoundary outputBoundary;
 
+    private static final Set<Integer> MILESTONES = Set.of(3, 7, 30, 180, 365);
+
     private final DailyGoalTargetHistoryDataAccessInterface targetHistoryDao;
+    private final StudyAchievementDataAccessInterface achievementDao;
 
     /**
      * Existing constructor retained for compatibility with tests.
@@ -49,6 +52,18 @@ public class StudyStreakInteractor implements StudyStreakInputBoundary {
             StudyStreakCalculator streakCalculator,
             StudyStreakOutputBoundary outputBoundary,
             DailyGoalTargetHistoryDataAccessInterface targetHistoryDao) {
+        this(streakDataAccess, goalDataAccess, minutesCalculator, streakCalculator,
+                outputBoundary, targetHistoryDao, null);
+    }
+
+    public StudyStreakInteractor(
+            StudyStreakDataAccessInterface streakDataAccess,
+            SetStudyGoalDataAccessInterface goalDataAccess,
+            StudyGoalMinutesCalculator minutesCalculator,
+            StudyStreakCalculator streakCalculator,
+            StudyStreakOutputBoundary outputBoundary,
+            DailyGoalTargetHistoryDataAccessInterface targetHistoryDao,
+            StudyAchievementDataAccessInterface achievementDao) {
 
         if (streakDataAccess == null || goalDataAccess == null
                 || minutesCalculator == null || streakCalculator == null
@@ -63,6 +78,7 @@ public class StudyStreakInteractor implements StudyStreakInputBoundary {
         this.streakCalculator = streakCalculator;
         this.outputBoundary = outputBoundary;
         this.targetHistoryDao = targetHistoryDao;
+        this.achievementDao = achievementDao;
     }
 
     @Override
@@ -94,10 +110,23 @@ public class StudyStreakInteractor implements StudyStreakInputBoundary {
                 referenceDate,
                 todayGoalMet);
 
+        Set<Integer> unlocked = new HashSet<>();
+        for (int milestone : MILESTONES) {
+            if (streak.getLongestStreak() >= milestone) {
+                unlocked.add(milestone);
+            }
+        }
+        if (achievementDao != null) {
+            if (!unlocked.isEmpty()) {
+                achievementDao.recordAchievements(unlocked);
+            }
+            unlocked.addAll(achievementDao.getUnlockedAchievements());
+        }
+
         // Send the calculated values to the Presenter.
         StudyStreakOutputData outputData = new StudyStreakOutputData(
                 streak.getCurrentStreak(),
-                streak.getLongestStreak());
+                streak.getLongestStreak(), unlocked);
 
         outputBoundary.presentStreak(outputData);
     }
