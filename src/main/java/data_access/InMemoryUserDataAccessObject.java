@@ -6,10 +6,12 @@ import java.util.Map;
 import entity.User;
 import use_case.signup.SignupUserDataAccessInterface;
 import use_case.login.LoginUserDataAccessInterface;
+import use_case.change_password.ChangePasswordUserDataAccessInterface;
 
 public class InMemoryUserDataAccessObject
         implements SignupUserDataAccessInterface,
-                    LoginUserDataAccessInterface {
+                    LoginUserDataAccessInterface,
+                    ChangePasswordUserDataAccessInterface {
 
     private final Map<String, User> users = new HashMap<>();
 
@@ -26,5 +28,9 @@ public class InMemoryUserDataAccessObject
     @Override
     public User get(String username) {
         return users.get(username);
+    }
+    @Override
+    public void changePassword(User user) {
+        users.put(user.getUsername(), user);
     }
 }
