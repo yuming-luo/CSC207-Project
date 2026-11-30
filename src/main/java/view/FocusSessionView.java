@@ -13,10 +13,16 @@ import entity.FocusSession.TimerMode;
 import javafx.animation.Timeline;
 import javafx.animation.KeyFrame;
 import javafx.util.Duration;
+import interface_adapter.focus_session.FocusSessionViewModel;
+import interface_adapter.focus_session.FocusSessionViewModel;
+import java.beans.PropertyChangeListener;
+import java.beans.PropertyChangeEvent;
+import entity.FocusSession.SessionState;
 
-public class FocusSessionView extends VBox {
+public class FocusSessionView extends VBox implements PropertyChangeListener{
 
     private final Label timerLabel;
+    private final Label pauseTimerLabel;
     private final Button startButton;
     private final Button pauseButton;
     private final Button endButton;
@@ -66,8 +72,19 @@ public class FocusSessionView extends VBox {
         timeline = new Timeline(
                 new KeyFrame(Duration.seconds(1), event -> {
                     focusSessionController.updateElapsedTime(1);
+                    focusSessionController.checkPauseTimeout();
                 })
         );
+
+        pauseTimerLabel = new Label("Pause remaining: 15:00");
+
+        pauseTimerLabel.setStyle(
+                "-fx-text-fill: #B87575;"
+                        + "-fx-font-size: 18px;"
+        );
+
+        pauseTimerLabel.setVisible(false);
+        pauseTimerLabel.setManaged(false);
 
         timeline.setCycleCount(Timeline.INDEFINITE);
 
@@ -81,7 +98,7 @@ public class FocusSessionView extends VBox {
         selectors.setAlignment(Pos.CENTER);
 
         getChildren().addAll(
-                title, timerLabel, selectors, buttons);
+                title, timerLabel, pauseTimerLabel, selectors, buttons);
         pauseButton.setDisable(true);
         resumeButton.setDisable(true);
         endButton.setDisable(true);
@@ -92,6 +109,12 @@ public class FocusSessionView extends VBox {
         pauseButton.setOnAction(event -> {
             if (focusSessionController != null) {
                 focusSessionController.pause();
+            }
+        });
+
+        resumeButton.setOnAction(event -> {
+            if (focusSessionController != null) {
+                focusSessionController.resume();
             }
         });
 
@@ -114,16 +137,82 @@ public class FocusSessionView extends VBox {
                         mode,
                         drinkSelector.getValue()
                 );
+                timeline.playFromStart();
             }
-            timeline.playFromStart();
         });
+
         modeSelector.setOnAction(event -> {
-            durationSelector.setDisable(
-                    modeSelector.getValue() == TimerMode.COUNT_UP
+            boolean countUp = modeSelector.getValue() == TimerMode.COUNT_UP;
+
+            durationSelector.setDisable(countUp);
+
+            if (countUp) {
+                timerLabel.setText("00:00");
+            } else {
+                timerLabel.setText(
+                        formatTime(durationSelector.getValue() * 60)
+                );
+            }
+        });
+
+        durationSelector.setOnAction(event -> {
+            timerLabel.setText(
+                    formatTime(durationSelector.getValue() * 60)
             );
         });
+
     }
     public void setFocusSessionController(FocusSessionController focusSessionController) {
         this.focusSessionController = focusSessionController;
+    }
+    public void setFocusSessionViewModel(
+            FocusSessionViewModel focusSessionViewModel) {
+        this.focusSessionViewModel = focusSessionViewModel;
+        focusSessionViewModel.addPropertyChangeListener(this);
+    }
+
+    @Override
+    public void propertyChange(PropertyChangeEvent evt) {
+        FocusSessionState state = focusSessionViewModel.getState();
+
+        int seconds;
+
+        if (state.getTimerMode() == TimerMode.COUNT_UP) {
+            seconds = state.getElapsedSeconds();
+        } else {
+            seconds = state.getRemainingSeconds();
+        }
+
+        timerLabel.setText(formatTime(seconds));
+
+        updateButtons(state.getSessionState());
+
+        boolean paused = state.getSessionState() == SessionState.PAUSED;
+
+        pauseTimerLabel.setVisible(paused);
+        pauseTimerLabel.setManaged(paused);
+
+        if (paused) {
+            pauseTimerLabel.setText(
+                    "Pause remaining: " +
+                            formatTime((int) state.getRemainingPausedSeconds())
+            );
+        }
+    }
+
+    private void updateButtons(SessionState state) {
+        boolean running = state == SessionState.RUNNING;
+        boolean paused = state == SessionState.PAUSED;
+
+        startButton.setDisable(running || paused);
+        pauseButton.setDisable(!running);
+        resumeButton.setDisable(!paused);
+        endButton.setDisable(!running && !paused);
+
+        durationSelector.setDisable(
+                running || paused || modeSelector.getValue() == TimerMode.COUNT_UP
+        );
+        modeSelector.setDisable(running || paused);
+        drinkSelector.setDisable(running || paused);
     }
 }
