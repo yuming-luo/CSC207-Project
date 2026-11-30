@@ -48,6 +48,15 @@ import java.util.ArrayList;
 import javafx.geometry.Pos;
 import javafx.scene.layout.StackPane;
 
+import interface_adapter.focus_session.FocusSessionController;
+import interface_adapter.focus_session.FocusSessionPresenter;
+import interface_adapter.focus_session.FocusSessionViewModel;
+import use_case.focus_session.FocusSessionInteractor;
+import use_case.focus_session.FocusSessionDataAccessInterface;
+import view.FocusSessionView;
+import java.util.HashMap;
+import java.util.Map;
+
 public class ContentBuilder {
     private final SetStudyGoalDataAccessInterface studyGoalDao;
     private final StudySessionDataAccessInterface studySessionDao;
@@ -186,6 +195,34 @@ public class ContentBuilder {
         ViewStudyHistoryPanel view = new ViewStudyHistoryPanel(studyHistoryViewModel, controller);
 
         register("Study History", studyHistoryViewModel.VIEW_NAME, wrapSwing(view));
+        return this;
+    }
+
+    public ContentBuilder addFocusSessionView() {
+
+        FocusSessionViewModel viewModel =
+                new FocusSessionViewModel();
+
+        FocusSessionPresenter presenter =
+                new FocusSessionPresenter(viewModel);
+
+        FocusSessionDataAccessInterface dataAccess =
+                (sessionId, elapsedSeconds) ->
+                        focusSessionTimes.put(sessionId, elapsedSeconds);
+
+        FocusSessionInteractor interactor =
+                new FocusSessionInteractor(presenter, dataAccess);
+
+        FocusSessionController controller =
+                new FocusSessionController(interactor);
+
+        FocusSessionView view = new FocusSessionView();
+
+        view.setFocusSessionController(controller);
+        view.setFocusSessionViewModel(viewModel);
+
+        register("Focus Session", "focus session", view);
+
         return this;
     }
 }
