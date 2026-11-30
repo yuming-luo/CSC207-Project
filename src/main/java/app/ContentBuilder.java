@@ -64,6 +64,8 @@ public class ContentBuilder {
 
     private final ContentPane content;
     private final ArrayList<NavItem> navItems = new ArrayList<>();
+    private final Map<String, Integer> focusSessionTimes = new HashMap<>();
+
 
     public ContentBuilder(ContentPane content,
                       SetStudyGoalDataAccessInterface studyGoalDao,
