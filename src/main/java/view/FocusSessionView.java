@@ -10,6 +10,9 @@ import javafx.scene.layout.HBox;
 import javafx.scene.layout.VBox;
 import javafx.scene.control.ComboBox;
 import entity.FocusSession.TimerMode;
+import javafx.animation.Timeline;
+import javafx.animation.KeyFrame;
+import javafx.util.Duration;
 
 public class FocusSessionView extends VBox {
 
@@ -22,6 +25,8 @@ public class FocusSessionView extends VBox {
     private final ComboBox<Integer> durationSelector;
     private final ComboBox<TimerMode> modeSelector;
     private final ComboBox<String> drinkSelector;
+    private final Timeline timeline;
+    private FocusSessionViewModel focusSessionViewModel;
 
     public FocusSessionView() {
         setSpacing(20);
@@ -58,6 +63,13 @@ public class FocusSessionView extends VBox {
         drinkSelector.getItems().addAll(
                 "Matcha", "Coffee", "Tea", "Water");
         drinkSelector.setValue("Matcha");
+        timeline = new Timeline(
+                new KeyFrame(Duration.seconds(1), event -> {
+                    focusSessionController.updateElapsedTime(1);
+                })
+        );
+
+        timeline.setCycleCount(Timeline.INDEFINITE);
 
         HBox buttons = new HBox(
                 10, startButton, pauseButton, resumeButton, endButton);
@@ -86,6 +98,7 @@ public class FocusSessionView extends VBox {
         endButton.setOnAction(event -> {
             if (focusSessionController != null) {
                 focusSessionController.end();
+                timeline.stop();
             }
         });
         startButton.setOnAction(event -> {
@@ -102,6 +115,7 @@ public class FocusSessionView extends VBox {
                         drinkSelector.getValue()
                 );
             }
+            timeline.playFromStart();
         });
         modeSelector.setOnAction(event -> {
             durationSelector.setDisable(
