@@ -1,23 +1,24 @@
 package use_case.change_password;
 
-import entity.User;
-import entity.UserFactory;
+import use_case.session.CurrentUser;
+
+import java.util.UUID;
 
 public class ChangePasswordInteractor
         implements ChangePasswordInputBoundary {
 
     private final ChangePasswordUserDataAccessInterface userDataAccessObject;
     private final ChangePasswordOutputBoundary userPresenter;
-    private final UserFactory userFactory;
+    private final CurrentUser currentUser;
 
     public ChangePasswordInteractor(
             ChangePasswordUserDataAccessInterface userDataAccessObject,
             ChangePasswordOutputBoundary userPresenter,
-            UserFactory userFactory) {
+            CurrentUser currentUser) {
 
         this.userDataAccessObject = userDataAccessObject;
         this.userPresenter = userPresenter;
-        this.userFactory = userFactory;
+        this.currentUser = currentUser;
     }
 
     @Override
@@ -25,29 +26,49 @@ public class ChangePasswordInteractor
 
         if (inputData.getPassword() == null
                 || inputData.getPassword().isEmpty()) {
+
             userPresenter.prepareFailView(
                     "New password cannot be empty");
+            return;
         }
-        else if (!userDataAccessObject.existsByName(
-                inputData.getUsername())) {
-            userPresenter.prepareFailView("User does not exist");
-        }
-        else if (userDataAccessObject.get(inputData.getUsername())
-                .getPassword().equals(inputData.getPassword())) {
+
+        UUID userId = currentUser.getCurrentUserId();
+
+        if (userId == null) {
             userPresenter.prepareFailView(
-                    "New password cannot be the same as the old password");
+                    "Please log in first");
+            return;
         }
-        else {
-            final User user = userFactory.create(
-                    inputData.getUsername(),
-                    inputData.getPassword());
 
-            userDataAccessObject.changePassword(user);
+        try {
+            ChangePasswordUserDataAccessInterface.Result result =
+                    userDataAccessObject.changePassword(
+                            userId,
+                            inputData.getUsername(),
+                            inputData.getPassword()
+                    );
 
-            final ChangePasswordOutputData outputData =
-                    new ChangePasswordOutputData(user.getUsername());
+            switch (result) {
+                case SUCCESS:
+                    userPresenter.prepareSuccessView(
+                            new ChangePasswordOutputData(
+                                    inputData.getUsername()));
+                    break;
 
-            userPresenter.prepareSuccessView(outputData);
+                case SAME_PASSWORD:
+                    userPresenter.prepareFailView(
+                            "New password cannot be the same as the old password");
+                    break;
+
+                case USER_NOT_FOUND:
+                    userPresenter.prepareFailView(
+                            "User does not exist");
+                    break;
+            }
+
+        } catch (IllegalStateException e) {
+            userPresenter.prepareFailView(
+                    "Unable to change password");
         }
     }
 }

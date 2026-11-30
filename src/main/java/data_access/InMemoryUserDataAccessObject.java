@@ -2,6 +2,7 @@ package data_access;
 
 import java.util.HashMap;
 import java.util.Map;
+import java.util.UUID;
 
 import entity.User;
 import use_case.signup.SignupUserDataAccessInterface;
@@ -14,6 +15,7 @@ public class InMemoryUserDataAccessObject
                     ChangePasswordUserDataAccessInterface {
 
     private final Map<String, User> users = new HashMap<>();
+    private final Map<String, UUID> userIds = new HashMap<>();
 
     @Override
     public boolean existsByName(String username) {
@@ -23,14 +25,45 @@ public class InMemoryUserDataAccessObject
     @Override
     public void save(User user) {
         users.put(user.getUsername(), user);
+        userIds.computeIfAbsent(
+                user.getUsername(),
+                username -> UUID.randomUUID()
+        );
     }
-
-    @Override
     public User get(String username) {
         return users.get(username);
     }
+
     @Override
-    public void changePassword(User user) {
-        users.put(user.getUsername(), user);
+    public Result changePassword(
+            UUID userId,
+            String username,
+            String newPassword) {
+
+        User user = users.get(username);
+
+        if (userId == null || user == null
+                || !userId.equals(userIds.get(username))) {
+            return Result.USER_NOT_FOUND;
+        }
+
+        if (user.getPassword().equals(newPassword)) {
+            return Result.SAME_PASSWORD;
+        }
+
+        users.put(username, new User(username, newPassword));
+
+        return Result.SUCCESS;
+    }
+
+    @Override
+    public UUID authenticate(String username, String password) {
+        User user = users.get(username);
+
+        if (user == null || !user.getPassword().equals(password)) {
+            return null;
+        }
+
+        return userIds.get(username);
     }
 }
