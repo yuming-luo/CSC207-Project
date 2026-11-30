@@ -2,6 +2,9 @@ package app;
 
 import interface_adapter.delete_study_goal.DeleteStudyGoalController;
 import interface_adapter.delete_study_goal.DeleteStudyGoalPresenter;
+import interface_adapter.google_calendar.CalendarController;
+import interface_adapter.google_calendar.CalendarPresenter;
+import interface_adapter.google_calendar.CalendarViewModel;
 import interface_adapter.set_study_goal.SetStudyGoalController;
 import interface_adapter.set_study_goal.SetStudyGoalPresenter;
 import interface_adapter.set_study_goal.SetStudyGoalViewModel;
@@ -16,6 +19,9 @@ import use_case.set_study_goal.SetStudyGoalDataAccessInterface;
 import use_case.set_study_goal.SetStudyGoalInteractor;
 import use_case.set_study_goal.SetStudyGoalOutputBoundary;
 import use_case.view_study_history.*;
+import use_case.google_calendar.CalendarEventDataAccessInterface;
+import use_case.google_calendar.CalendarInteractor;
+import view.CalendarView;
 import view.NavItem;
 import view.SetStudyGoalView;
 import view.ViewStudyHistoryPanel;
@@ -43,6 +49,7 @@ import use_case.study_goal_progress.StudyGoalProgressInteractor;
 import javax.swing.*;
 import java.awt.*;
 import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.util.ArrayList;
 
 import javafx.geometry.Pos;
@@ -165,6 +172,17 @@ public class ContentBuilder {
                 studyGoalViewModel.VIEW_NAME,
                 studyGoalNode);
 
+        return this;
+    }
+
+    public ContentBuilder addCalendarView(String userId, CalendarEventDataAccessInterface calendarDao) {
+        ZoneId zone = ZoneId.systemDefault();
+        CalendarViewModel viewModel = new CalendarViewModel();
+        CalendarPresenter presenter = new CalendarPresenter(viewModel);
+        CalendarController controller = new CalendarController(new CalendarInteractor(userId, zone, calendarDao, presenter));
+        SwingNode node = new SwingNode();
+        SwingUtilities.invokeLater(() -> node.setContent(new CalendarView(controller, viewModel, zone)));
+        register("Calendar", CalendarViewModel.VIEW_NAME, node);
         return this;
     }
 

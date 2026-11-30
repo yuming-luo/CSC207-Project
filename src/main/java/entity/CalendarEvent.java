@@ -9,6 +9,9 @@ import java.time.ZonedDateTime;
  */
 public class CalendarEvent {
 
+    private final boolean allDay;
+    private final boolean editable;
+    private final boolean deletable;
     private final String eventId;
     private final String calendarId;
     private final String title;
@@ -29,6 +32,12 @@ public class CalendarEvent {
     public CalendarEvent(String eventId, String calendarId,
                          String title, String description,
                          ZonedDateTime startTime, ZonedDateTime endTime) {
+        this(eventId, calendarId, title, description, startTime, endTime, false, true, true);
+    }
+
+    public CalendarEvent(String eventId, String calendarId, String title, String description,
+                         ZonedDateTime startTime, ZonedDateTime endTime,
+                         boolean allDay, boolean editable, boolean deletable) {
 
         if (eventId != null && eventId.isBlank()) {
             throw new IllegalArgumentException("Event ID cannot be blank");
@@ -51,6 +60,9 @@ public class CalendarEvent {
                     "End time must be after start time");
         }
 
+        this.allDay = allDay;
+        this.editable = editable && !allDay;
+        this.deletable = deletable;
         this.eventId = eventId;
         this.calendarId = calendarId;
         this.title = title;
@@ -58,6 +70,12 @@ public class CalendarEvent {
         this.startTime = startTime;
         this.endTime = endTime;
     }
+
+    public boolean isAllDay() { return allDay; }
+
+    public boolean isEditable() { return editable; }
+
+    public boolean isDeletable() { return deletable; }
 
     public String getEventId() {
         return eventId;
