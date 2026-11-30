@@ -18,6 +18,7 @@ import interface_adapter.focus_session.FocusSessionViewModel;
 import java.beans.PropertyChangeListener;
 import java.beans.PropertyChangeEvent;
 import entity.FocusSession.SessionState;
+import interface_adapter.focus_session.FocusSessionState;
 
 public class FocusSessionView extends VBox implements PropertyChangeListener{
 
@@ -214,5 +215,12 @@ public class FocusSessionView extends VBox implements PropertyChangeListener{
         );
         modeSelector.setDisable(running || paused);
         drinkSelector.setDisable(running || paused);
+    }
+
+    private String formatTime(int totalSeconds) {
+        int minutes = totalSeconds / 60;
+        int seconds = totalSeconds % 60;
+
+        return String.format("%02d:%02d", minutes, seconds);
     }
 }

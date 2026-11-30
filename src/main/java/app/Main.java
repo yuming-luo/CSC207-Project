@@ -57,7 +57,8 @@ public class Main extends Application {
 
         ContentBuilder builder = new ContentBuilder(content, goalDao, sessionDao)
                 .addStudyGoalView()
-                .addStudyHistoryView();
+                .addStudyHistoryView()
+                .addFocusSessionView();
 
         model.setState(builder.getNavItems().get(0).viewName());
         model.notifyViewChanged();
