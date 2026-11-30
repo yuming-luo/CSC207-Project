@@ -1,24 +1,15 @@
+
 package authentication_app;
 
-import java.awt.BorderLayout;
-import java.awt.CardLayout;
-
-import javax.swing.JButton;
-import javax.swing.JFrame;
-import javax.swing.JPanel;
-import javax.swing.SwingUtilities;
-
-import data_access.InMemoryUserDataAccessObject;
+import data_access.SupabaseUserDataAccessObject;
 import entity.UserFactory;
 
 import interface_adapter.login.LoginController;
 import interface_adapter.login.LoginPresenter;
-import interface_adapter.login.LoginState;
 import interface_adapter.login.LoginViewModel;
 
 import interface_adapter.signup.SignupController;
 import interface_adapter.signup.SignupPresenter;
-import interface_adapter.signup.SignupState;
 import interface_adapter.signup.SignupViewModel;
 
 import interface_adapter.logout.LogoutController;
@@ -27,11 +18,17 @@ import interface_adapter.logout.LogoutPresenter;
 import interface_adapter.logged_in.LoggedInViewModel;
 import interface_adapter.logged_in.ChangePasswordController;
 import interface_adapter.logged_in.ChangePasswordPresenter;
-import use_case.change_password.ChangePasswordInteractor;
 
 import use_case.login.LoginInteractor;
 import use_case.signup.SignupInteractor;
 import use_case.logout.LogoutInteractor;
+import use_case.change_password.ChangePasswordInteractor;
+import use_case.session.UserSession;
+
+import javafx.application.Application;
+import javafx.scene.Scene;
+import javafx.scene.layout.StackPane;
+import javafx.stage.Stage;
 
 import view.LoginView;
 import view.SignupView;
@@ -40,41 +37,71 @@ import view.LoggedInView;
 public class AuthenticationApp {
 
     public static void main(String[] args) {
-        SwingUtilities.invokeLater(() -> {
+        Application.launch(AuthApplication.class, args);
+    }
 
-            // Create shared user data access
-            InMemoryUserDataAccessObject userDAO =
-                    new InMemoryUserDataAccessObject();
+    public static class AuthApplication extends Application {
+
+        @Override
+        public void start(Stage stage) {
+
+            // Create shared dependencies
+            SupabaseUserDataAccessObject userDAO =
+                    new SupabaseUserDataAccessObject();
+
+            UserSession userSession = new UserSession();
             UserFactory userFactory = new UserFactory();
 
             // Initialize signup components
-            SignupViewModel signupViewModel = new SignupViewModel();
+            SignupViewModel signupViewModel =
+                    new SignupViewModel();
+
             SignupPresenter signupPresenter =
                     new SignupPresenter(signupViewModel);
+
             SignupInteractor signupInteractor =
-                    new SignupInteractor(userDAO, signupPresenter, userFactory);
+                    new SignupInteractor(
+                            userDAO,
+                            signupPresenter,
+                            userFactory);
+
             SignupController signupController =
                     new SignupController(signupInteractor);
+
             SignupView signupView =
-                    new SignupView(signupViewModel, signupController);
+                    new SignupView(signupViewModel);
+
+            signupView.setSignupController(signupController);
 
             // Initialize login components
-            LoginViewModel loginViewModel = new LoginViewModel();
+            LoginViewModel loginViewModel =
+                    new LoginViewModel();
+
             LoginPresenter loginPresenter =
                     new LoginPresenter(loginViewModel);
+
             LoginInteractor loginInteractor =
-                    new LoginInteractor(userDAO, loginPresenter);
+                    new LoginInteractor(
+                            userDAO,
+                            loginPresenter,
+                            userSession);
+
             LoginController loginController =
                     new LoginController(loginInteractor);
+
             LoginView loginView =
-                    new LoginView(loginViewModel, loginController);
+                    new LoginView(loginViewModel);
+
+            loginView.setLoginController(loginController);
 
             // Initialize logout components
             LogoutPresenter logoutPresenter =
                     new LogoutPresenter(loginViewModel);
 
             LogoutInteractor logoutInteractor =
-                    new LogoutInteractor(logoutPresenter);
+                    new LogoutInteractor(
+                            logoutPresenter,
+                            userSession);
 
             LogoutController logoutController =
                     new LogoutController(logoutInteractor);
@@ -90,92 +117,81 @@ public class AuthenticationApp {
                     new ChangePasswordInteractor(
                             userDAO,
                             changePasswordPresenter,
-                            userFactory
-                    );
+                            userSession);
 
             ChangePasswordController changePasswordController =
                     new ChangePasswordController(
-                            changePasswordInteractor
-                    );
+                            changePasswordInteractor);
 
             LoggedInView loggedInView =
                     new LoggedInView(
                             loginViewModel,
                             logoutController,
                             loggedInViewModel,
-                            changePasswordController
-                    );
+                            changePasswordController);
 
-            // Create navigation between signup and login
-            CardLayout cardLayout = new CardLayout();
-            JPanel views = new JPanel(cardLayout);
+            // Initialize navigation
+            StackPane root = new StackPane(loginView);
 
-            views.add(signupView, SignupViewModel.VIEW_NAME);
-            views.add(loginView, LoginViewModel.VIEW_NAME);
-            views.add(loggedInView, LoggedInView.VIEW_NAME);
+            loginView.addNavigationListener(event -> {
 
-            // Navigate to login after successful signup
+                if (LoginView.SIGN_UP_CLICKED.equals(
+                        event.getPropertyName())) {
+
+                    root.getChildren().setAll(signupView);
+                }
+            });
+
+            signupView.addNavigationListener(event -> {
+
+                if (SignupView.LOGIN_CLICKED.equals(
+                        event.getPropertyName())) {
+
+                    root.getChildren().setAll(loginView);
+                }
+            });
+
+            // Navigate after successful signup
             signupViewModel.addPropertyChangeListener(event -> {
-                if ("state".equals(event.getPropertyName())) {
-                    SignupState state = signupViewModel.getState();
 
-                    if (state.getError() == null || state.getError().isEmpty()) {
-                        cardLayout.show(views, LoginViewModel.VIEW_NAME);
-                    }
+                if ("state".equals(event.getPropertyName())
+                        && "".equals(
+                        signupViewModel.getState().getError())) {
+
+                    root.getChildren().setAll(loginView);
                 }
             });
 
+            // Navigate after login and logout
             loginViewModel.addPropertyChangeListener(event -> {
-                if ("state".equals(event.getPropertyName())) {
-                    if (loginViewModel.getState().isLoggedIn()) {
-                        cardLayout.show(views, LoggedInView.VIEW_NAME);
-                    }
-                    else if (loginViewModel.getState().getError().isEmpty()) {
-                        cardLayout.show(views, LoginViewModel.VIEW_NAME);
-                    }
+
+                if (!"state".equals(event.getPropertyName())) {
+                    return;
+                }
+
+                if (loginViewModel.getState().isLoggedIn()) {
+
+                    root.getChildren().setAll(loggedInView);
+
+                } else {
+
+                    root.getChildren().setAll(loginView);
                 }
             });
 
-            JButton showSignupButton = new JButton("Sign Up");
-            JButton showLoginButton = new JButton("Log In");
+            // Display application
+            Scene scene = new Scene(root, 600, 650);
 
-            showSignupButton.addActionListener(e ->
-                    cardLayout.show(views, SignupViewModel.VIEW_NAME));
+            if (getClass().getResource("/style.css") != null) {
 
-            showLoginButton.addActionListener(e ->
-                    cardLayout.show(views, LoginViewModel.VIEW_NAME));
+                scene.getStylesheets().add(
+                        getClass().getResource("/style.css")
+                                .toExternalForm());
+            }
 
-            JPanel navigationPanel = new JPanel();
-            navigationPanel.add(showSignupButton);
-            navigationPanel.add(showLoginButton);
-
-            // Update navigation based on login state
-            loginViewModel.addPropertyChangeListener(event -> {
-                if ("state".equals(event.getPropertyName())) {
-                    LoginState state = loginViewModel.getState();
-
-                    if (state.isLoggedIn()) {
-                        navigationPanel.setVisible(false);
-                        cardLayout.show(views, LoggedInView.VIEW_NAME);
-                    }
-                    else if (state.getError().isEmpty()) {
-                        navigationPanel.setVisible(true);
-                        cardLayout.show(views, LoginViewModel.VIEW_NAME);
-                    }
-                }
-            });
-
-            JPanel mainPanel = new JPanel(new BorderLayout());
-            mainPanel.add(navigationPanel, BorderLayout.NORTH);
-            mainPanel.add(views, BorderLayout.CENTER);
-
-            // Display authentication application
-            JFrame frame = new JFrame("Study Nook - Authentication");
-            frame.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
-            frame.setContentPane(mainPanel);
-            frame.setSize(450, 300);
-            frame.setLocationRelativeTo(null);
-            frame.setVisible(true);
-        });
+            stage.setTitle("Study Nook");
+            stage.setScene(scene);
+            stage.show();
+        }
     }
 }

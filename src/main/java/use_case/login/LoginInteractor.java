@@ -1,38 +1,59 @@
 package use_case.login;
 
-import entity.User;
+import use_case.session.UserSession;
+import java.util.UUID;
 
 public class LoginInteractor implements LoginInputBoundary {
 
     private final LoginUserDataAccessInterface userDataAccessObject;
     private final LoginOutputBoundary loginPresenter;
+    private final UserSession userSession;
+
+    public LoginInteractor(
+            LoginUserDataAccessInterface userDataAccessObject,
+            LoginOutputBoundary loginPresenter,
+            UserSession userSession) {
+
+        this.userDataAccessObject = userDataAccessObject;
+        this.loginPresenter = loginPresenter;
+        this.userSession = userSession;
+    }
 
     public LoginInteractor(
             LoginUserDataAccessInterface userDataAccessObject,
             LoginOutputBoundary loginPresenter) {
 
-        this.userDataAccessObject = userDataAccessObject;
-        this.loginPresenter = loginPresenter;
+        this(userDataAccessObject, loginPresenter, new UserSession());
     }
 
     @Override
     public void execute(LoginInputData inputData) {
 
-        // Retrieve the user by username
-        User user = userDataAccessObject.get(inputData.getUsername());
+        UUID userId;
 
-        // Validate login credentials
-        if (user == null
-                || !user.getPassword().equals(inputData.getPassword())) {
+        try {
+            userId = userDataAccessObject.authenticate(
+                    inputData.getUsername(),
+                    inputData.getPassword()
+            );
+        } catch (IllegalStateException e) {
+            loginPresenter.prepareFailView(
+                    "Unable to connect to the database."
+            );
+            return;
+        }
+
+        if (userId == null) {
             loginPresenter.prepareFailView(
                     "Invalid username or password."
             );
             return;
         }
 
-        // Prepare successful login result
+        userSession.setCurrentUserId(userId);
+
         LoginOutputData outputData =
-                new LoginOutputData(user.getUsername());
+                new LoginOutputData(inputData.getUsername());
 
         loginPresenter.prepareSuccessView(outputData);
     }
