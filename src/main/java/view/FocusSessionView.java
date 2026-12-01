@@ -6,6 +6,7 @@ import interface_adapter.focus_session.FocusSessionController;
 import javafx.geometry.Pos;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
+import javafx.scene.control.TextField;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.VBox;
 import javafx.scene.control.ComboBox;
@@ -19,6 +20,7 @@ import java.beans.PropertyChangeListener;
 import java.beans.PropertyChangeEvent;
 import entity.FocusSession.SessionState;
 import interface_adapter.focus_session.FocusSessionState;
+import javafx.scene.control.TextField;
 
 public class FocusSessionView extends VBox implements PropertyChangeListener{
 
@@ -29,11 +31,12 @@ public class FocusSessionView extends VBox implements PropertyChangeListener{
     private final Button endButton;
     private final Button resumeButton;
     private FocusSessionController focusSessionController;
-    private final ComboBox<Integer> durationSelector;
+    private final TextField durationSelector;
     private final ComboBox<TimerMode> modeSelector;
     private final ComboBox<String> drinkSelector;
     private final Timeline timeline;
     private FocusSessionViewModel focusSessionViewModel;
+    private final DrinkIllustration drinkIllustration = new DrinkIllustration();
 
     public FocusSessionView() {
         setSpacing(20);
@@ -41,25 +44,15 @@ public class FocusSessionView extends VBox implements PropertyChangeListener{
 
         Label title = new Label("Focus Session");
         timerLabel = new Label("25:00");
-        // Style timer
-        timerLabel.setStyle(
-                "-fx-background-color: #98AA86;"
-                        + "-fx-text-fill: #F9DCE4;"
-                        + "-fx-font-size: 48px;"
-                        + "-fx-font-weight: bold;"
-                        + "-fx-background-radius: 12;"
-                        + "-fx-padding: 10 35 10 35;"
-        );
 
         startButton = new Button("Start");
         pauseButton = new Button("Pause");
         endButton = new Button("End");
         resumeButton = new Button("Resume");
         // Duration in minutes
-        durationSelector = new ComboBox<>();
-        durationSelector.getItems().addAll(15, 25, 30, 45, 60);
-        durationSelector.setValue(25);
-
+        durationSelector = new TextField("25");
+        durationSelector.setPromptText("Minutes or mm:ss");
+        durationSelector.setPrefColumnCount(9);
         // Timer mode
         modeSelector = new ComboBox<>();
         modeSelector.getItems().addAll(TimerMode.values());
@@ -89,6 +82,11 @@ public class FocusSessionView extends VBox implements PropertyChangeListener{
 
         timeline.setCycleCount(Timeline.INDEFINITE);
 
+        getStyleClass().add("focus-session");
+        title.getStyleClass().add("focus-title");
+        timerLabel.getStyleClass().add("focus-timer");
+        startButton.getStyleClass().add("focus-primary");
+
         HBox buttons = new HBox(
                 10, startButton, pauseButton, resumeButton, endButton);
         buttons.setAlignment(Pos.CENTER);
@@ -99,7 +97,7 @@ public class FocusSessionView extends VBox implements PropertyChangeListener{
         selectors.setAlignment(Pos.CENTER);
 
         getChildren().addAll(
-                title, timerLabel, pauseTimerLabel, selectors, buttons);
+                title, timerLabel, drinkIllustration, pauseTimerLabel, selectors, buttons);
         pauseButton.setDisable(true);
         resumeButton.setDisable(true);
         endButton.setDisable(true);
@@ -129,10 +127,15 @@ public class FocusSessionView extends VBox implements PropertyChangeListener{
             if (focusSessionController != null) {
                 TimerMode mode = modeSelector.getValue();
 
-                int duration = mode == TimerMode.COUNT_UP
-                        ? 0
-                        : durationSelector.getValue() * 60;
-
+                int duration = 0;
+                if (mode == TimerMode.COUNT_DOWN) {
+                    duration = readCountdownSeconds();
+                    if (duration == 0) {
+                        timerLabel.setText("Enter minutes or mm:ss");
+                        durationSelector.requestFocus();
+                        return;
+                    }
+                }
                 focusSessionController.start(
                         duration,
                         mode,
@@ -143,22 +146,16 @@ public class FocusSessionView extends VBox implements PropertyChangeListener{
         });
 
         modeSelector.setOnAction(event -> {
-            boolean countUp = modeSelector.getValue() == TimerMode.COUNT_UP;
-
-            durationSelector.setDisable(countUp);
-
-            if (countUp) {
-                timerLabel.setText("00:00");
-            } else {
-                timerLabel.setText(
-                        formatTime(durationSelector.getValue() * 60)
-                );
-            }
+            durationSelector.setDisable(modeSelector.getValue() == TimerMode.COUNT_UP);
+            updateTimerPreview();
         });
 
+        durationSelector.textProperty().addListener((observable, oldText, newText) -> {
+            updateTimerPreview();
+        });
         durationSelector.setOnAction(event -> {
             timerLabel.setText(
-                    formatTime(durationSelector.getValue() * 60)
+                    formatTime(readCountdownSeconds())
             );
         });
 
@@ -185,6 +182,14 @@ public class FocusSessionView extends VBox implements PropertyChangeListener{
         }
 
         timerLabel.setText(formatTime(seconds));
+        int totalSeconds = state.getElapsedSeconds() + state.getRemainingSeconds();
+        double fill = 1.0;
+
+        if (state.getTimerMode() == TimerMode.COUNT_DOWN && totalSeconds > 0) {
+            fill = (double) state.getRemainingSeconds() / totalSeconds;
+        }
+
+        drinkIllustration.update(drinkSelector.getValue(), fill);
 
         updateButtons(state.getSessionState());
 
@@ -215,6 +220,28 @@ public class FocusSessionView extends VBox implements PropertyChangeListener{
         );
         modeSelector.setDisable(running || paused);
         drinkSelector.setDisable(running || paused);
+    }
+    private void updateTimerPreview() {
+        int seconds = modeSelector.getValue() == TimerMode.COUNT_UP
+                ? 0
+                : readCountdownSeconds();
+        timerLabel.setText(formatTime(seconds));
+    }
+
+    private int readCountdownSeconds() {
+        String input = durationSelector.getText().trim();
+        if (!input.matches("[0-9]+(:[0-5][0-9])?")) {
+            return 0;
+        }
+
+        String[] parts = input.split(":");
+        try {
+            int minutes = Integer.parseInt(parts[0]);
+            int seconds = parts.length == 2 ? Integer.parseInt(parts[1]) : 0;
+            return Math.addExact(Math.multiplyExact(minutes, 60), seconds);
+        } catch (NumberFormatException | ArithmeticException exception) {
+            return 0;
+        }
     }
 
     private String formatTime(int totalSeconds) {

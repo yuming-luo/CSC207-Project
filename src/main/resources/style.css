@@ -83,3 +83,36 @@
     -fx-border-color: transparent;
     -fx-underline: false;
 }
+
+.focus-session {
+    -fx-background-color: #faf2de;
+    -fx-background-radius: 20;
+    -fx-padding: 16 28 16 28;
+}
+
+.focus-title {
+    -fx-font-family: "Krona One";
+    -fx-font-size: 20px;
+    -fx-text-fill: #40513b;
+}
+
+.focus-timer {
+    -fx-background-color: #98aa86;
+    -fx-background-radius: 12;
+    -fx-padding: 4 26 4 26;
+    -fx-text-fill: #332b32;
+    -fx-font-family: "Krona One";
+    -fx-font-size: 38px;
+}
+
+.focus-session .button {
+    -fx-background-color: #dce5cc;
+    -fx-background-radius: 9;
+    -fx-padding: 6 12;
+    -fx-cursor: hand;
+}
+
+.focus-session .focus-primary {
+    -fx-background-color: #f5d5d3;
+    -fx-font-weight: bold;
+}
