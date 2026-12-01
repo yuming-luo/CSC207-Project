@@ -12,6 +12,7 @@ import javafx.embed.swing.SwingNode;
 import javafx.scene.Node;
 import use_case.delete_study_goal.DeleteStudyGoalDataAccessInterface;
 import use_case.delete_study_goal.DeleteStudyGoalInteractor;
+import use_case.session.CurrentUser;
 import use_case.set_study_goal.SetStudyGoalDataAccessInterface;
 import use_case.set_study_goal.SetStudyGoalInteractor;
 import use_case.set_study_goal.SetStudyGoalOutputBoundary;
@@ -60,6 +61,7 @@ import java.util.Map;
 public class ContentBuilder {
     private final SetStudyGoalDataAccessInterface studyGoalDao;
     private final StudySessionDataAccessInterface studySessionDao;
+    private final CurrentUser currentUser;
 
 
     private final ContentPane content;
@@ -67,12 +69,15 @@ public class ContentBuilder {
     private final Map<String, Integer> focusSessionTimes = new HashMap<>();
 
 
-    public ContentBuilder(ContentPane content,
-                      SetStudyGoalDataAccessInterface studyGoalDao,
-                      StudySessionDataAccessInterface sessionDao) {
+    public ContentBuilder(
+            ContentPane content,
+            SetStudyGoalDataAccessInterface studyGoalDao,
+            StudySessionDataAccessInterface sessionDao,
+            CurrentUser currentUser) {
         this.content = content;
         this.studyGoalDao = studyGoalDao;
         this.studySessionDao = sessionDao;
+        this.currentUser = currentUser;
     }
 
     public ArrayList<NavItem> getNavItems() {

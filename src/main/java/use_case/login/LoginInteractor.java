@@ -32,10 +32,15 @@ public class LoginInteractor implements LoginInputBoundary {
         UUID userId;
 
         try {
-            userId = userDataAccessObject.authenticate(
-                    inputData.getUsername(),
-                    inputData.getPassword()
-            );
+            synchronized (userSession) {
+                userId = userDataAccessObject.authenticate(
+                        inputData.getUsername(),
+                        inputData.getPassword()
+                );
+                if (userId != null) {
+                    userSession.setCurrentUserId(userId);
+                }
+            }
         } catch (IllegalStateException e) {
             loginPresenter.prepareFailView(
                     "Unable to connect to the database."
@@ -49,8 +54,6 @@ public class LoginInteractor implements LoginInputBoundary {
             );
             return;
         }
-
-        userSession.setCurrentUserId(userId);
 
         LoginOutputData outputData =
                 new LoginOutputData(inputData.getUsername());

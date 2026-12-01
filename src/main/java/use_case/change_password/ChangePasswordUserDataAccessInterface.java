@@ -10,8 +10,9 @@ public interface ChangePasswordUserDataAccessInterface {
         USER_NOT_FOUND
     }
 
-    Result changePassword(
-            UUID userId,
-            String username,
-            String newPassword);
+    /**
+     * Changes the password for the supplied user ID.
+     * Returns USER_NOT_FOUND if the DAO cannot update an account for that ID.
+     */
+    Result changePassword(UUID userId, String newPassword);
 }

@@ -55,10 +55,7 @@ public class LoggedInView extends VBox
                 return;
             }
 
-            changePasswordController.execute(
-                    passwordField.getText(),
-                    loginViewModel.getState().getUsername()
-            );
+            changePasswordController.execute(passwordField.getText());
         });
 
         Button logoutButton = new Button("Log Out");

@@ -1,152 +1,82 @@
 package data_access;
 
+import api.SupabaseAuthClient;
 import entity.User;
-import use_case.login.LoginUserDataAccessInterface;
-import use_case.signup.SignupUserDataAccessInterface;
+import okhttp3.OkHttpClient;
 import use_case.change_password.ChangePasswordUserDataAccessInterface;
+import use_case.login.LoginUserDataAccessInterface;
+import use_case.session.UserSession;
+import use_case.signup.SignupUserDataAccessInterface;
 
-import java.sql.Connection;
-import java.sql.PreparedStatement;
-import java.sql.ResultSet;
-import java.sql.SQLException;
+import java.io.IOException;
 import java.util.UUID;
+import java.util.concurrent.TimeUnit;
 
-public class SupabaseUserDataAccessObject
-        implements LoginUserDataAccessInterface,
-        SignupUserDataAccessInterface,
-        ChangePasswordUserDataAccessInterface {
+public class SupabaseUserDataAccessObject implements LoginUserDataAccessInterface,
+        SignupUserDataAccessInterface, ChangePasswordUserDataAccessInterface {
+    private final UserSession userSession;
+    private final SupabaseAuthClient auth;
 
-    @Override
-    public boolean existsByName(String username) {
-
-        String sql = "SELECT 1 FROM public.\"UserAccount\" "
-                + "WHERE username = ?";
-
-        try (Connection connection = SupabaseDataBase.getConnection();
-             PreparedStatement statement = connection.prepareStatement(sql)) {
-
-            statement.setString(1, username);
-
-            try (ResultSet result = statement.executeQuery()) {
-                return result.next();
-            }
-
-        } catch (SQLException e) {
-            throw new IllegalStateException("Failed to check user", e);
-        }
-    }
-
-    @Override
-    public void save(User user) {
-
-        String sql = "INSERT INTO public.\"UserAccount\" "
-                + "(username, password, created_at) "
-                + "VALUES (?, ?, CURRENT_DATE)";
-
-        try (Connection connection = SupabaseDataBase.getConnection();
-             PreparedStatement statement = connection.prepareStatement(sql)) {
-
-            statement.setString(1, user.getUsername());
-            statement.setString(
-                    2,
-                    PasswordHasher.hash(user.getPassword())
-            );
-
-            statement.executeUpdate();
-
-        } catch (SQLException e) {
-            throw new IllegalStateException("Failed to save user", e);
-        }
+    public SupabaseUserDataAccessObject(UserSession userSession) {
+        this.userSession = userSession;
+        this.auth = new SupabaseAuthClient(
+                new OkHttpClient.Builder().callTimeout(15, TimeUnit.SECONDS).build(),
+                userSession);
     }
 
     @Override
     public UUID authenticate(String username, String password) {
-
-        String sql = "SELECT user_id, password "
-                + "FROM public.\"UserAccount\" WHERE username = ?";
-
-        try (Connection connection = SupabaseDataBase.getConnection();
-             PreparedStatement statement = connection.prepareStatement(sql)) {
-
-            statement.setString(1, username);
-
-            try (ResultSet result = statement.executeQuery()) {
-
-                if (result.next()) {
-                    String storedPassword = result.getString("password");
-
-                    if (PasswordHasher.matches(password, storedPassword)) {
-                        return result.getObject("user_id", UUID.class);
-                    }
-                }
-
+        try {
+            return auth.logIn(username, password);
+        } catch (SupabaseAuthClient.AuthFailure e) {
+            if (e.is("invalid_credentials") || e.is("invalid_username")) {
                 return null;
             }
-
-        } catch (SQLException e) {
+            throw new IllegalStateException("Authentication failed", e);
+        } catch (IOException e) {
             throw new IllegalStateException("Authentication failed", e);
         }
     }
+
     @Override
-    public Result changePassword(
-            UUID userId,
-            String username,
-            String newPassword) {
+    public boolean register(User user) {
+        try {
+            return auth.signUp(user.getUsername(), user.getPassword());
+        } catch (IOException e) {
+            throw new IllegalStateException("Registration failed", e);
+        }
+    }
 
-        String selectSql =
-                "SELECT password FROM public.\"UserAccount\" "
-                        + "WHERE user_id = ? AND username = ?";
-
-        String updateSql =
-                "UPDATE public.\"UserAccount\" "
-                        + "SET password = ? "
-                        + "WHERE user_id = ? AND username = ? "
-                        + "AND password IS NOT DISTINCT FROM ?";
-
-        try (Connection connection = SupabaseDataBase.getConnection()) {
-
-            String oldPassword;
-
-            try (PreparedStatement statement =
-                         connection.prepareStatement(selectSql)) {
-
-                statement.setObject(1, userId);
-                statement.setString(2, username);
-
-                try (ResultSet result = statement.executeQuery()) {
-
-                    if (!result.next()) {
-                        return Result.USER_NOT_FOUND;
-                    }
-
-                    oldPassword = result.getString("password");
+    @Override
+    public Result changePassword(UUID userId, String newPassword) {
+        synchronized (userSession) {
+            if (userId == null || userSession.getAuthenticatedSession() == null
+                    || !userId.equals(userSession.getCurrentUserId())) {
+                return Result.USER_NOT_FOUND;
+            }
+            try {
+                auth.changePassword(newPassword);
+                return Result.SUCCESS;
+            } catch (SupabaseAuthClient.AuthFailure e) {
+                if (e.is("same_password")) {
+                    return Result.SAME_PASSWORD;
                 }
-            }
-
-            if (PasswordHasher.matches(newPassword, oldPassword)) {
-                return Result.SAME_PASSWORD;
-            }
-
-            try (PreparedStatement statement =
-                         connection.prepareStatement(updateSql)) {
-
-                statement.setString(
-                        1, PasswordHasher.hash(newPassword));
-                statement.setObject(2, userId);
-                statement.setString(3, username);
-                statement.setString(4, oldPassword);
-
-                if (statement.executeUpdate() != 1) {
-                    throw new IllegalStateException(
-                            "Password update failed");
+                if (e.is("user_not_found")) {
+                    return Result.USER_NOT_FOUND;
                 }
+                throw new IllegalStateException("Password update failed", e);
+            } catch (IOException e) {
+                throw new IllegalStateException("Password update failed", e);
             }
+        }
+    }
 
-            return Result.SUCCESS;
-
-        } catch (SQLException e) {
-            throw new IllegalStateException(
-                    "Failed to change password", e);
+    public void signOut() {
+        try {
+            auth.signOut();
+        } catch (IOException e) {
+            System.getLogger(getClass().getName()).log(System.Logger.Level.WARNING,
+                    "Signed out locally, but Supabase did not confirm sign-out.");
         }
     }
 }

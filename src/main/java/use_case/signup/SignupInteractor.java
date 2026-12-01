@@ -36,15 +36,7 @@ public class SignupInteractor implements SignupInputBoundary {
             return;
         }
 
-        // Check whether the username already exists
         try {
-            if (userDataAccessObject.existsByName(
-                    inputData.getUsername())) {
-
-                signupPresenter.prepareFailView(
-                        "Username already exists.");
-                return;
-            }
 
             if (!inputData.getPassword().equals(
                     inputData.getRepeatPassword())) {
@@ -59,7 +51,10 @@ public class SignupInteractor implements SignupInputBoundary {
                     inputData.getPassword()
             );
 
-            userDataAccessObject.save(user);
+            if (!userDataAccessObject.register(user)) {
+                signupPresenter.prepareFailView("Username already exists.");
+                return;
+            }
 
             SignupOutputData outputData =
                     new SignupOutputData(user.getUsername());

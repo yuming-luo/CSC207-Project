@@ -31,7 +31,6 @@ public class ChangePasswordInteractorTest {
                             ChangePasswordOutputData outputData) {
 
                         success[0] = true;
-                        assertEquals("testuser", outputData.getUsername());
                     }
 
                     @Override
@@ -51,7 +50,7 @@ public class ChangePasswordInteractorTest {
                         userDAO, presenter, userSession);
 
         interactor.execute(
-                new ChangePasswordInputData("new456", "testuser"));
+                new ChangePasswordInputData("new456"));
 
         assertTrue(success[0]);
         assertEquals("new456",
@@ -96,7 +95,7 @@ public class ChangePasswordInteractorTest {
                         userDAO, presenter, userSession);
 
         interactor.execute(
-                new ChangePasswordInputData("", "testuser"));
+                new ChangePasswordInputData(""));
 
         assertEquals("New password cannot be empty", error[0]);
 
@@ -109,8 +108,6 @@ public class ChangePasswordInteractorTest {
 
         InMemoryUserDataAccessObject userDAO =
                 new InMemoryUserDataAccessObject();
-
-        UserFactory userFactory = new UserFactory();
 
         final String[] error = {null};
 
@@ -138,7 +135,7 @@ public class ChangePasswordInteractorTest {
                         userDAO, presenter, userSession);
 
         interactor.execute(
-                new ChangePasswordInputData("new456", "unknownuser"));
+                new ChangePasswordInputData("new456"));
 
         assertEquals("User does not exist", error[0]);
 
@@ -183,7 +180,7 @@ public class ChangePasswordInteractorTest {
                         userDAO, presenter, userSession);
 
         interactor.execute(
-                new ChangePasswordInputData("old123", "testuser"));
+                new ChangePasswordInputData("old123"));
 
         assertEquals(
                 "New password cannot be the same as the old password",
@@ -231,7 +228,7 @@ public class ChangePasswordInteractorTest {
                         userDAO, presenter, userSession);
 
         interactor.execute(
-                new ChangePasswordInputData(null, "testuser"));
+                new ChangePasswordInputData(null));
 
         assertEquals("New password cannot be empty", error[0]);
 
@@ -240,54 +237,31 @@ public class ChangePasswordInteractorTest {
     }
 
     @Test
-    void testCannotChangeAnotherUsersPassword() {
-
-        InMemoryUserDataAccessObject userDAO =
-                new InMemoryUserDataAccessObject();
-
+    void testChangesOnlyTheCurrentUsersPassword() {
+        InMemoryUserDataAccessObject userDAO = new InMemoryUserDataAccessObject();
         UserFactory userFactory = new UserFactory();
-
         userDAO.save(userFactory.create("alice", "alice123"));
         userDAO.save(userFactory.create("bob", "bob123"));
 
         UserSession userSession = new UserSession();
+        userSession.setCurrentUserId(userDAO.authenticate("alice", "alice123"));
 
-        userSession.setCurrentUserId(
-                userDAO.authenticate("alice", "alice123")
-        );
+        ChangePasswordOutputBoundary presenter = new ChangePasswordOutputBoundary() {
+            @Override
+            public void prepareSuccessView(ChangePasswordOutputData outputData) {
+            }
 
-        final String[] error = {null};
-
-        ChangePasswordOutputBoundary presenter =
-                new ChangePasswordOutputBoundary() {
-
-                    @Override
-                    public void prepareSuccessView(
-                            ChangePasswordOutputData outputData) {
-
-                        fail("Cannot change another user's password.");
-                    }
-
-                    @Override
-                    public void prepareFailView(String errorMessage) {
-                        error[0] = errorMessage;
-                    }
-                };
+            @Override
+            public void prepareFailView(String errorMessage) {
+                fail(errorMessage);
+            }
+        };
 
         ChangePasswordInteractor interactor =
-                new ChangePasswordInteractor(
-                        userDAO, presenter, userSession);
+                new ChangePasswordInteractor(userDAO, presenter, userSession);
+        interactor.execute(new ChangePasswordInputData("new123"));
 
-        interactor.execute(
-                new ChangePasswordInputData("new123", "bob")
-        );
-
-        assertNotNull(error[0]);
-
-        assertEquals(
-                "bob123",
-                userDAO.get("bob").getPassword()
-        );
+        assertEquals("new123", userDAO.get("alice").getPassword());
+        assertEquals("bob123", userDAO.get("bob").getPassword());
     }
 }
-

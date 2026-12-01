@@ -46,10 +46,9 @@ public class AuthenticationApp {
         public void start(Stage stage) {
 
             // Create shared dependencies
-            SupabaseUserDataAccessObject userDAO =
-                    new SupabaseUserDataAccessObject();
-
             UserSession userSession = new UserSession();
+            SupabaseUserDataAccessObject userDAO =
+                    new SupabaseUserDataAccessObject(userSession);
             UserFactory userFactory = new UserFactory();
 
             // Initialize signup components
@@ -101,7 +100,8 @@ public class AuthenticationApp {
             LogoutInteractor logoutInteractor =
                     new LogoutInteractor(
                             logoutPresenter,
-                            userSession);
+                            userSession,
+                            userDAO::signOut);
 
             LogoutController logoutController =
                     new LogoutController(logoutInteractor);
