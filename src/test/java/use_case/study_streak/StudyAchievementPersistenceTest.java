@@ -59,4 +59,39 @@ class StudyAchievementPersistenceTest {
         assertTrue(reopened.getState().isAchievementUnlocked(3));
         assertFalse(reopened.getState().isAchievementUnlocked(7));
     }
+
+    @Test
+    void untrustedMinutesCannotFinalizeOrUnlockButExistingStreaksAndBadgesLoad() {
+        LocalDate today = LocalDate.of(2026, 11, 29);
+        InMemoryStudyGoalDataAccessObject goals = new InMemoryStudyGoalDataAccessObject();
+        InMemoryStudySessionDataAccessObject sessions = new InMemoryStudySessionDataAccessObject();
+        InMemoryStudyStreakDataAccessObject streaks = new InMemoryStudyStreakDataAccessObject();
+        var history = new data_access.InMemoryDailyGoalTargetHistoryDataAccessObject();
+        history.recordTargetChange(today.minusDays(4), 20);
+        goals.save(new StudyGoal(GoalType.DAILY, 20));
+        sessions.addSession(new StudyHistoryEntry(today.atTime(9, 0), 50, "Coffee"));
+        streaks.saveFinalizedResult(new DailyStudyGoalResult(today.minusDays(2), 20, 20));
+        streaks.saveFinalizedResult(new DailyStudyGoalResult(today.minusDays(1), 20, 20));
+        StudyStreakViewModel view = new StudyStreakViewModel();
+        StudyAchievementDataAccessInterface achievements = new StudyAchievementDataAccessInterface() {
+            @Override
+            public void recordAchievements(Set<Integer> milestones) {
+                fail("Untrusted sessions must never award achievements");
+            }
+
+            @Override
+            public Set<Integer> getUnlockedAchievements() {
+                return Set.of(7);
+            }
+        };
+
+        new StudyStreakInteractor(streaks, goals, new StudyGoalMinutesCalculator(sessions),
+                new StudyStreakCalculator(), new StudyStreakPresenter(view), history, achievements, false)
+                .execute(today);
+        assertEquals(2, streaks.getFinalizedResults().size());
+        assertEquals(2, view.getState().getCurrentStreak());
+        assertEquals(2, view.getState().getLongestStreak());
+        assertFalse(view.getState().isAchievementUnlocked(3));
+        assertTrue(view.getState().isAchievementUnlocked(7));
+    }
 }

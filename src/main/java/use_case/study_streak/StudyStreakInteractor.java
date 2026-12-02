@@ -25,7 +25,8 @@ public class StudyStreakInteractor implements StudyStreakInputBoundary {
 
     private static final Set<Integer> MILESTONES = Set.of(3, 7, 30, 180, 365);
 
-    private final DailyGoalTargetHistoryDataAccessInterface targetHistoryDao;
+    private final StudyTargetHistoryReader targetHistoryDao;
+    private final boolean sessionDataTrustworthy;
     private final StudyAchievementDataAccessInterface achievementDao;
 
     /**
@@ -51,7 +52,7 @@ public class StudyStreakInteractor implements StudyStreakInputBoundary {
             StudyGoalMinutesCalculator minutesCalculator,
             StudyStreakCalculator streakCalculator,
             StudyStreakOutputBoundary outputBoundary,
-            DailyGoalTargetHistoryDataAccessInterface targetHistoryDao) {
+            StudyTargetHistoryReader targetHistoryDao) {
         this(streakDataAccess, goalDataAccess, minutesCalculator, streakCalculator,
                 outputBoundary, targetHistoryDao, null);
     }
@@ -62,8 +63,22 @@ public class StudyStreakInteractor implements StudyStreakInputBoundary {
             StudyGoalMinutesCalculator minutesCalculator,
             StudyStreakCalculator streakCalculator,
             StudyStreakOutputBoundary outputBoundary,
-            DailyGoalTargetHistoryDataAccessInterface targetHistoryDao,
+            StudyTargetHistoryReader targetHistoryDao,
             StudyAchievementDataAccessInterface achievementDao) {
+        this(streakDataAccess, goalDataAccess, minutesCalculator, streakCalculator,
+                outputBoundary, targetHistoryDao, achievementDao, true);
+    }
+
+    /** Disables accrual when the session store cannot provide authoritative study minutes. */
+    public StudyStreakInteractor(
+            StudyStreakDataAccessInterface streakDataAccess,
+            SetStudyGoalDataAccessInterface goalDataAccess,
+            StudyGoalMinutesCalculator minutesCalculator,
+            StudyStreakCalculator streakCalculator,
+            StudyStreakOutputBoundary outputBoundary,
+            StudyTargetHistoryReader targetHistoryDao,
+            StudyAchievementDataAccessInterface achievementDao,
+            boolean sessionDataTrustworthy) {
 
         if (streakDataAccess == null || goalDataAccess == null
                 || minutesCalculator == null || streakCalculator == null
@@ -79,6 +94,7 @@ public class StudyStreakInteractor implements StudyStreakInputBoundary {
         this.outputBoundary = outputBoundary;
         this.targetHistoryDao = targetHistoryDao;
         this.achievementDao = achievementDao;
+        this.sessionDataTrustworthy = sessionDataTrustworthy;
     }
 
     @Override
@@ -89,10 +105,12 @@ public class StudyStreakInteractor implements StudyStreakInputBoundary {
         }
 
         // Finalize completed days before calculating streaks.
-        finalizePastDays(referenceDate);
+        if (sessionDataTrustworthy) {
+            finalizePastDays(referenceDate);
+        }
 
         // Retrieve the currently saved daily goal.
-        StudyGoal dailyGoal = goalDataAccess.getGoal(GoalType.DAILY);
+        StudyGoal dailyGoal = sessionDataTrustworthy ? goalDataAccess.getGoal(GoalType.DAILY) : null;
 
         boolean todayGoalMet = false;
 
@@ -117,7 +135,7 @@ public class StudyStreakInteractor implements StudyStreakInputBoundary {
             }
         }
         if (achievementDao != null) {
-            if (!unlocked.isEmpty()) {
+            if (sessionDataTrustworthy && !unlocked.isEmpty()) {
                 achievementDao.recordAchievements(unlocked);
             }
             unlocked.addAll(achievementDao.getUnlockedAchievements());

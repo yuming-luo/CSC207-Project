@@ -1,6 +1,10 @@
 package app;
 
-import data_access.InMemoryStudyGoalDataAccessObject;
+import data_access.SupabaseRestClient;
+import data_access.SupabaseStudyDataAccessObject;
+import okhttp3.OkHttpClient;
+import java.time.Clock;
+import java.util.UUID;
 import data_access.InMemoryStudySessionDataAccessObject;
 import data_access.SupabaseUserDataAccessObject;
 import interface_adapter.ViewManagerModel;
@@ -11,7 +15,6 @@ import javafx.scene.layout.StackPane;
 import javafx.scene.text.Font;
 import javafx.stage.Stage;
 import use_case.logout.LogoutInteractor;
-import use_case.set_study_goal.SetStudyGoalDataAccessInterface;
 import use_case.view_study_history.StudySessionDataAccessInterface;
 import use_case.session.UserSession;
 import view.ViewManager;
@@ -50,14 +53,21 @@ public class Main extends Application {
     }
 
     private void showApp() {
+        UUID userId = userSession.getCurrentUserId();
+        if (userId == null) {
+            return;
+        }
         ContentPane content = new ContentPane();
         ViewManagerModel model = new ViewManagerModel();
         new ViewManager(content, model);
 
-        SetStudyGoalDataAccessInterface goalDao = new InMemoryStudyGoalDataAccessObject();
+        SupabaseRestClient studyClient = new SupabaseRestClient(new OkHttpClient.Builder()
+                .callTimeout(15, java.util.concurrent.TimeUnit.SECONDS).build(),
+                userSession, userId);
+        SupabaseStudyDataAccessObject goalDao = new SupabaseStudyDataAccessObject(studyClient, Clock.systemDefaultZone());
         StudySessionDataAccessInterface sessionDao = new InMemoryStudySessionDataAccessObject();
 
-        ContentBuilder builder = new ContentBuilder(content, goalDao, sessionDao, userSession)
+        ContentBuilder builder = new ContentBuilder(content, goalDao, sessionDao)
                 .addStudyGoalView()
                 .addStudyHistoryView()
                 .addFocusSessionView();
