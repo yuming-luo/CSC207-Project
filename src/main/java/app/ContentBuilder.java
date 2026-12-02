@@ -12,6 +12,7 @@ import javafx.embed.swing.SwingNode;
 import javafx.scene.Node;
 import use_case.delete_study_goal.DeleteStudyGoalDataAccessInterface;
 import use_case.delete_study_goal.DeleteStudyGoalInteractor;
+import use_case.session.CurrentUser;
 import use_case.set_study_goal.SetStudyGoalDataAccessInterface;
 import use_case.set_study_goal.SetStudyGoalInteractor;
 import use_case.set_study_goal.SetStudyGoalOutputBoundary;
@@ -48,20 +49,35 @@ import java.util.ArrayList;
 import javafx.geometry.Pos;
 import javafx.scene.layout.StackPane;
 
+import interface_adapter.focus_session.FocusSessionController;
+import interface_adapter.focus_session.FocusSessionPresenter;
+import interface_adapter.focus_session.FocusSessionViewModel;
+import use_case.focus_session.FocusSessionInteractor;
+import use_case.focus_session.FocusSessionDataAccessInterface;
+import view.FocusSessionView;
+import java.util.HashMap;
+import java.util.Map;
+
 public class ContentBuilder {
     private final SetStudyGoalDataAccessInterface studyGoalDao;
     private final StudySessionDataAccessInterface studySessionDao;
+    private final CurrentUser currentUser;
 
 
     private final ContentPane content;
     private final ArrayList<NavItem> navItems = new ArrayList<>();
+    private final Map<String, Integer> focusSessionTimes = new HashMap<>();
 
-    public ContentBuilder(ContentPane content,
-                      SetStudyGoalDataAccessInterface studyGoalDao,
-                      StudySessionDataAccessInterface sessionDao) {
+
+    public ContentBuilder(
+            ContentPane content,
+            SetStudyGoalDataAccessInterface studyGoalDao,
+            StudySessionDataAccessInterface sessionDao,
+            CurrentUser currentUser) {
         this.content = content;
         this.studyGoalDao = studyGoalDao;
         this.studySessionDao = sessionDao;
+        this.currentUser = currentUser;
     }
 
     public ArrayList<NavItem> getNavItems() {
@@ -186,6 +202,34 @@ public class ContentBuilder {
         ViewStudyHistoryPanel view = new ViewStudyHistoryPanel(studyHistoryViewModel, controller);
 
         register("Study History", studyHistoryViewModel.VIEW_NAME, wrapSwing(view));
+        return this;
+    }
+
+    public ContentBuilder addFocusSessionView() {
+
+        FocusSessionViewModel viewModel =
+                new FocusSessionViewModel();
+
+        FocusSessionPresenter presenter =
+                new FocusSessionPresenter(viewModel);
+
+        FocusSessionDataAccessInterface dataAccess =
+                (sessionId, elapsedSeconds) ->
+                        focusSessionTimes.put(sessionId, elapsedSeconds);
+
+        FocusSessionInteractor interactor =
+                new FocusSessionInteractor(presenter, dataAccess);
+
+        FocusSessionController controller =
+                new FocusSessionController(interactor);
+
+        FocusSessionView view = new FocusSessionView();
+
+        view.setFocusSessionController(controller);
+        view.setFocusSessionViewModel(viewModel);
+
+        register("Focus Session", "focus session", view);
+
         return this;
     }
 }
