@@ -6,6 +6,7 @@ import org.junit.jupiter.api.Test;
 
 import data_access.InMemoryUserDataAccessObject;
 import entity.UserFactory;
+import use_case.session.UserSession;
 
 public class LoginInteractorTest {
 
@@ -36,9 +37,10 @@ public class LoginInteractorTest {
             }
         };
 
-        // Execute login
+        UserSession userSession = new UserSession();
+
         LoginInteractor interactor =
-                new LoginInteractor(userDAO, presenter);
+                new LoginInteractor(userDAO, presenter, userSession);
 
         LoginInputData inputData =
                 new LoginInputData("testuser", "test123");
@@ -47,6 +49,15 @@ public class LoginInteractorTest {
 
         // Verify successful login
         assertTrue(success[0]);
+
+        assertTrue(userSession.isLoggedIn());
+
+        assertNotNull(userSession.getCurrentUserId());
+
+        assertEquals(
+                userDAO.authenticate("testuser", "test123"),
+                userSession.getCurrentUserId()
+        );
     }
 
     @Test
@@ -76,8 +87,10 @@ public class LoginInteractorTest {
         };
 
         // Execute login with an incorrect password
+        UserSession userSession = new UserSession();
+
         LoginInteractor interactor =
-                new LoginInteractor(userDAO, presenter);
+                new LoginInteractor(userDAO, presenter, userSession);
 
         LoginInputData inputData =
                 new LoginInputData("testuser", "wrong123");
@@ -86,6 +99,9 @@ public class LoginInteractorTest {
 
         // Verify login was rejected
         assertEquals("Invalid username or password.", error[0]);
+
+        assertFalse(userSession.isLoggedIn());
+        assertNull(userSession.getCurrentUserId());
     }
 
     @Test
@@ -112,8 +128,10 @@ public class LoginInteractorTest {
         };
 
         // Execute login with a nonexistent username
+        UserSession userSession = new UserSession();
+
         LoginInteractor interactor =
-                new LoginInteractor(userDAO, presenter);
+                new LoginInteractor(userDAO, presenter, userSession);
 
         LoginInputData inputData =
                 new LoginInputData("unknownuser", "test123");
@@ -123,5 +141,8 @@ public class LoginInteractorTest {
         // Verify login was rejected
         assertEquals("Invalid username or password.", error[0]);
         assertFalse(userDAO.existsByName("unknownuser"));
+
+        assertFalse(userSession.isLoggedIn());
+        assertNull(userSession.getCurrentUserId());
     }
 }
