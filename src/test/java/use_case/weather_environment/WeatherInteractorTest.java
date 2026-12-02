@@ -3,60 +3,94 @@ package use_case.weather_environment;
 import entity.Weather;
 import org.junit.jupiter.api.Test;
 
-public class WeatherInteractorTest {
-    WeatherDataInterface weatherDAO = new WeatherDataInterface() {
-        @Override
-        public Weather getCurrentWeather(String city) {
-            try {
-                String[] values = city.split("_");
-                int code = Integer.parseInt(values[0]);
-                String condition = values[1];
-                int is_day = Integer.parseInt(values[2]);
-                String image = values[3];
-                return new Weather(code, condition, is_day, image);
-            } catch (Exception e) { return null; }
-        }
-    };
+import static org.junit.jupiter.api.Assertions.*;
 
-    @Test
-    public void testValidCity() {
-        final String testCity = "100_Sunny_1_sunny.jpg";
+class WeatherInteractorTest {
 
-        TestOutputBoundary outputBoundary = new TestOutputBoundary();
-
-        WeatherInteractor weatherInteractor = new WeatherInteractor(weatherDAO, outputBoundary);
-        WeatherInputData weatherInputData = new WeatherInputData(testCity);
-        weatherInteractor.execute(weatherInputData);
-
-        assert(outputBoundary.outputData.getWeather().getCode() == 100);
-        assert(outputBoundary.outputData.getWeather().getCondition().equals("Sunny"));
-        assert(outputBoundary.outputData.getWeather().getIs_Day() == 1);
-        assert(outputBoundary.outputData.getWeather().getImage().equals("sunny.jpg"));
-        
+    private static Weather sampleWeather() {
+        return new Weather(1000, "Sunny", 1, "default.jpg");
     }
 
     @Test
-    public void testInvalidCity() {
-        final String testInvalidCity = "notvalidcity";
+    void successTest() {
+        final Weather expected = sampleWeather();
+        final WeatherDataInterface data = city -> expected;
 
-        TestOutputBoundary outputBoundary = new TestOutputBoundary();
+        final WeatherOutputBoundary presenter = new WeatherOutputBoundary() {
+            @Override
+            public void prepareSuccessView(WeatherOutputData outputData) {
+                assertSame(expected, outputData.getWeather());
+            }
 
-        WeatherInteractor weatherInteractor = new WeatherInteractor(weatherDAO, outputBoundary);
-        WeatherInputData weatherInputData = new WeatherInputData(testInvalidCity);
-        weatherInteractor.execute(weatherInputData);
+            @Override
+            public void prepareFailView(String error) {
+                fail("Failure view is unexpected.");
+            }
+        };
 
-        assert(outputBoundary.error.equals("Failed to get weather"));
-
+        new WeatherInteractor(data, presenter).execute(new WeatherInputData("Toronto"));
     }
 
-    private static class TestOutputBoundary implements WeatherOutputBoundary{
-        private WeatherOutputData outputData;
-        private String error;
+    @Test
+    void failureWhenWeatherIsNullTest() {
+        final WeatherDataInterface data = city -> null;
 
-        public void prepareSuccessView(WeatherOutputData outputData)  {
-            this.outputData = outputData;
-        }
-        public void prepareFailView(String errorMessage) { this.error = errorMessage; }
+        final WeatherOutputBoundary presenter = new WeatherOutputBoundary() {
+            @Override
+            public void prepareSuccessView(WeatherOutputData outputData) {
+                fail("Success view is unexpected.");
+            }
+
+            @Override
+            public void prepareFailView(String error) {
+                assertEquals("Failed to get weather", error);
+            }
+        };
+
+        new WeatherInteractor(data, presenter).execute(new WeatherInputData("Nowhere"));
     }
 
+    @Test
+    void cityIsPassedToDataLayerTest() {
+        final String[] receivedCity = new String[1];
+        final WeatherDataInterface data = city -> {
+            receivedCity[0] = city;
+            return sampleWeather();
+        };
+
+        final WeatherOutputBoundary presenter = new WeatherOutputBoundary() {
+            @Override
+            public void prepareSuccessView(WeatherOutputData outputData) { }
+
+            @Override
+            public void prepareFailView(String error) { }
+        };
+
+        new WeatherInteractor(data, presenter).execute(new WeatherInputData("Toronto"));
+
+        assertEquals("Toronto", receivedCity[0]);
+    }
+
+    @Test
+    void successAndFailureAreMutuallyExclusiveTest() {
+        final int[] calls = {0, 0}; // {success, fail}
+        final WeatherOutputBoundary presenter = new WeatherOutputBoundary() {
+            @Override
+            public void prepareSuccessView(WeatherOutputData outputData) {
+                calls[0]++;
+            }
+
+            @Override
+            public void prepareFailView(String error) {
+                calls[1]++;
+            }
+        };
+
+        new WeatherInteractor(city -> sampleWeather(), presenter).execute(new WeatherInputData("A"));
+        assertArrayEquals(new int[]{1, 0}, calls);
+
+        calls[0] = 0;
+        new WeatherInteractor(city -> null, presenter).execute(new WeatherInputData("B"));
+        assertArrayEquals(new int[]{0, 1}, calls);
+    }
 }
