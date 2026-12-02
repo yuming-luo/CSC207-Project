@@ -194,7 +194,8 @@ public class SupabaseAuthClient {
         JsonObject body = credentials(username, password);
 
         JsonObject metadata = new JsonObject();
-        metadata.addProperty("username", username.trim());
+        String email = body.get("email").getAsString();
+        metadata.addProperty("username", email.substring(0, email.indexOf('@')));
 
         body.add("data", metadata);
 
