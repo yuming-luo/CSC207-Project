@@ -42,17 +42,12 @@ public class ChangePasswordInteractor
 
         try {
             ChangePasswordUserDataAccessInterface.Result result =
-                    userDataAccessObject.changePassword(
-                            userId,
-                            inputData.getUsername(),
-                            inputData.getPassword()
-                    );
+                    userDataAccessObject.changePassword(userId, inputData.getPassword());
 
             switch (result) {
                 case SUCCESS:
                     userPresenter.prepareSuccessView(
-                            new ChangePasswordOutputData(
-                                    inputData.getUsername()));
+                            new ChangePasswordOutputData());
                     break;
 
                 case SAME_PASSWORD:

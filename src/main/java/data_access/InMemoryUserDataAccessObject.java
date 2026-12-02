@@ -11,18 +11,25 @@ import use_case.change_password.ChangePasswordUserDataAccessInterface;
 
 public class InMemoryUserDataAccessObject
         implements SignupUserDataAccessInterface,
-                    LoginUserDataAccessInterface,
-                    ChangePasswordUserDataAccessInterface {
+        LoginUserDataAccessInterface,
+        ChangePasswordUserDataAccessInterface {
 
     private final Map<String, User> users = new HashMap<>();
     private final Map<String, UUID> userIds = new HashMap<>();
 
-    @Override
     public boolean existsByName(String username) {
         return users.containsKey(username);
     }
 
     @Override
+    public synchronized boolean register(User user) {
+        if (existsByName(user.getUsername())) {
+            return false;
+        }
+        save(user);
+        return true;
+    }
+
     public void save(User user) {
         users.put(user.getUsername(), user);
         userIds.computeIfAbsent(
@@ -35,15 +42,18 @@ public class InMemoryUserDataAccessObject
     }
 
     @Override
-    public Result changePassword(
-            UUID userId,
-            String username,
-            String newPassword) {
+    public Result changePassword(UUID userId, String newPassword) {
+        if (userId == null) {
+            return Result.USER_NOT_FOUND;
+        }
 
+        String username = userIds.entrySet().stream()
+                .filter(entry -> userId.equals(entry.getValue()))
+                .map(Map.Entry::getKey)
+                .findFirst()
+                .orElse(null);
         User user = users.get(username);
-
-        if (userId == null || user == null
-                || !userId.equals(userIds.get(username))) {
+        if (user == null) {
             return Result.USER_NOT_FOUND;
         }
 

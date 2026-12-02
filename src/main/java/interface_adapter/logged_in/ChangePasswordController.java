@@ -16,10 +16,9 @@ public class ChangePasswordController {
     /**
      * Executes the Change Password Use Case.
      * @param password the new password
-     * @param username the user whose password to change
      */
-    public void execute(String password, String username) {
-        final ChangePasswordInputData changePasswordInputData = new ChangePasswordInputData(password, username);
+    public void execute(String password) {
+        final ChangePasswordInputData changePasswordInputData = new ChangePasswordInputData(password);
 
         userChangePasswordUseCaseInteractor.execute(changePasswordInputData);
     }

@@ -1,19 +1,19 @@
 package data_access;
 
-import api.DatabaseSession;
 import api.SupabaseAuthClient;
 import api.SupabaseConfig;
 import com.google.gson.*;
 import okhttp3.*;
+import use_case.session.UserSession;
 
 public class SupabaseRestClient {
     private static final MediaType JSON = MediaType.get("application/json");
     private final OkHttpClient client;
     private final SupabaseAuthClient auth;
 
-    public SupabaseRestClient(OkHttpClient client) {
+    public SupabaseRestClient(OkHttpClient client, UserSession userSession) {
         this.client = client;
-        this.auth = new SupabaseAuthClient(client);   // was new SupabaseAuthClient()
+        this.auth = new SupabaseAuthClient(client, userSession);
     }
     public JsonArray select(String table, String query) throws Exception {
         String body = call("GET", "/rest/v1/" + table + "?" + query, null);
@@ -30,14 +30,14 @@ public class SupabaseRestClient {
     }
 
     private String call(String method, String path, String json) throws Exception {
-        if (DatabaseSession.isExpiringSoon()) auth.refresh();
+        String accessToken = auth.currentAccessToken();
 
         RequestBody body = json == null ? null : RequestBody.create(json, JSON);
 
         Request request = new Request.Builder()
                 .url(SupabaseConfig.URL + path)
                 .header("apikey", SupabaseConfig.ANON_KEY)
-                .header("Authorization", "Bearer " + DatabaseSession.accessToken())
+                .header("Authorization", "Bearer " + accessToken)
                 .header("Prefer", "return=representation")
                 .method(method, body)
                 .build();

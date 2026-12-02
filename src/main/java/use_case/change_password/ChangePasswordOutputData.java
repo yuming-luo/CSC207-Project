@@ -1,17 +1,5 @@
 package use_case.change_password;
 
-/**
- * Output Data for the Change Password Use Case.
- */
+/** Indicates that the password change succeeded. */
 public class ChangePasswordOutputData {
-
-    private final String username;
-
-    public ChangePasswordOutputData(String username) {
-        this.username = username;
-    }
-
-    public String getUsername() {
-        return username;
-    }
 }
