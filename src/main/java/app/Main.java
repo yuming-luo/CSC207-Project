@@ -5,11 +5,8 @@ import data_access.SupabaseStudyDataAccessObject;
 import okhttp3.OkHttpClient;
 import java.time.Clock;
 import java.util.UUID;
-import java.util.List;
 import java.util.Locale;
-import java.util.Set;
-import java.util.concurrent.ConcurrentHashMap;
-import data_access.InMemoryFriendsDataAccessObject;
+import data_access.SupabaseFriendsDataAccessObject;
 import data_access.InMemoryStudySessionDataAccessObject;
 import data_access.SupabaseUserDataAccessObject;
 import interface_adapter.ViewManagerModel;
@@ -19,7 +16,6 @@ import javafx.scene.Scene;
 import javafx.scene.layout.StackPane;
 import javafx.scene.text.Font;
 import javafx.stage.Stage;
-import use_case.friends.FriendsDataAccessInterface;
 import use_case.logout.LogoutInteractor;
 import use_case.view_study_history.StudySessionDataAccessInterface;
 import use_case.session.UserSession;
@@ -33,10 +29,6 @@ public class Main extends Application {
     private final SupabaseUserDataAccessObject userDao =
             new SupabaseUserDataAccessObject(userSession);
     private final GoogleCalendarData calendarDao = new GoogleCalendarData();
-    // Preview discoverability is limited to accounts that signed in during this app run.
-    private final Set<String> friendsPreviewUsers = ConcurrentHashMap.newKeySet();
-    private final FriendsDataAccessInterface friendsDao =
-            new InMemoryFriendsDataAccessObject(() -> List.copyOf(friendsPreviewUsers));
     private StackPane root;
 
     @Override
@@ -76,7 +68,6 @@ public class Main extends Application {
         if (userId == null || !userId.equals(userSession.getCurrentUserId())) {
             return;
         }
-        friendsPreviewUsers.add(username);
         ContentPane content = new ContentPane();
         ViewManagerModel model = new ViewManagerModel();
         new ViewManager(content, model);
@@ -87,14 +78,16 @@ public class Main extends Application {
         SupabaseStudyDataAccessObject goalDao = new SupabaseStudyDataAccessObject(studyClient, Clock.systemDefaultZone());
         StudySessionDataAccessInterface sessionDao = new InMemoryStudySessionDataAccessObject();
 
-        AtomicBoolean calendarSessionActive = new AtomicBoolean(true);
+        SupabaseFriendsDataAccessObject friendsDao = new SupabaseFriendsDataAccessObject(studyClient, username);
+        AtomicBoolean sessionActive = new AtomicBoolean(true);
         ContentBuilder builder = new ContentBuilder(content, goalDao, sessionDao)
                 .addFocusSessionView()
                 .addStudyGoalView()
                 .addStudyHistoryView()
                 .addCalendarView(userId.toString(), calendarDao, calendarDao,
-                        () -> calendarSessionActive.get() && userId.equals(userSession.getCurrentUserId()))
-                .addFriendsView(username, friendsDao);
+                        () -> sessionActive.get() && userId.equals(userSession.getCurrentUserId()))
+                .addFriendsView(username, friendsDao,
+                        () -> sessionActive.get() && userId.equals(userSession.getCurrentUserId()));
 
         model.setState(builder.getNavItems().get(0).viewName());
         model.notifyViewChanged();
@@ -102,7 +95,7 @@ public class Main extends Application {
         AppFrame frame = new AppFrame(content, model, builder.getNavItems());
         frame.addLogoutListener(e -> {
             if (AppFrame.LOGOUT_CLICKED.equals(e.getPropertyName())) {
-                calendarSessionActive.set(false);
+                sessionActive.set(false);
                 new LogoutInteractor(this::showAuth, userSession, userDao::signOut).execute();
             }
         });

@@ -28,8 +28,8 @@ public final class FriendsInteractor implements FriendsInputBoundary {
             switch (input.getAction()) {
                 case SEARCH:
                     String query = input.getValue().strip();
-                    if (query.isEmpty()) {
-                        throw new IllegalArgumentException("Enter a username to search.");
+                    if (query.isEmpty() || query.length() > 64) {
+                        throw new IllegalArgumentException("Enter a username of up to 64 characters to search.");
                     }
                     results = dataAccess.findUsernames(query).stream()
                             .filter(username -> !currentUser.equals(username))
@@ -59,15 +59,25 @@ public final class FriendsInteractor implements FriendsInputBoundary {
                     throw new AssertionError(input.getAction());
             }
         }
+        catch (FriendsStorageException exception) {
+            output.presentError("Could not complete the Friends request. Refresh to check the latest state.");
+            return;
+        }
         catch (IllegalArgumentException exception) {
             output.presentError(exception.getMessage());
             return;
         }
-        present(results, message);
+        try {
+            present(results, message);
+        }
+        catch (FriendsStorageException exception) {
+            output.presentError(message.isEmpty() ? "Could not load Friends. Try Refresh."
+                    : message + " Could not refresh the lists. Try Refresh.");
+        }
     }
 
     private void send(String target) {
-        if (target.isBlank() || !dataAccess.userExists(target)) {
+        if (target.isBlank() || target.length() > 64) {
             throw new IllegalArgumentException("Select a registered user.");
         }
         if (currentUser.equals(target)) {

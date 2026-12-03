@@ -30,11 +30,6 @@ public final class InMemoryFriendsDataAccessObject implements FriendsDataAccessI
     }
 
     @Override
-    public boolean userExists(String username) {
-        return directory.get().contains(username);
-    }
-
-    @Override
     public synchronized List<FriendRequest> findRequests(String participant) {
         return requests.values().stream()
                 .filter(request -> request.getSender().equals(participant)
@@ -53,6 +48,10 @@ public final class InMemoryFriendsDataAccessObject implements FriendsDataAccessI
         List<String> key = pair(first, second);
         if (replacement != null && !key.equals(pair(replacement.getSender(), replacement.getReceiver()))) {
             throw new IllegalArgumentException("Request participants must match the relationship.");
+        }
+        if (replacement != null && replacement.getStatus() == FriendRequest.Status.PENDING
+                && !directory.get().contains(second)) {
+            throw new IllegalArgumentException("Select a registered user.");
         }
         if (replacement != null && expected == null) {
             return requests.putIfAbsent(key, replacement) == null;

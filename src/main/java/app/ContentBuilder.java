@@ -222,20 +222,25 @@ public class ContentBuilder {
         return this;
     }
 
-    public ContentBuilder addFriendsView(String username, FriendsDataAccessInterface dataAccess) {
+    public ContentBuilder addFriendsView(String username, FriendsDataAccessInterface dataAccess,
+                                         BooleanSupplier sessionActive) {
         FriendsViewModel viewModel = new FriendsViewModel();
         FriendsPresenter presenter = new FriendsPresenter(viewModel);
         FriendsController controller = new FriendsController(new FriendsInteractor(username, dataAccess, presenter));
         SwingNode node = new SwingNode();
+        StackPane viewport = new StackPane(node);
+        viewport.setMinSize(0, 0);
+        Rectangle clip = new Rectangle();
+        clip.widthProperty().bind(viewport.widthProperty());
+        clip.heightProperty().bind(viewport.heightProperty());
+        viewport.setClip(clip);
         SwingUtilities.invokeLater(() -> {
-            JPanel panel = new JPanel(new BorderLayout());
-            JLabel notice = new JLabel("Local preview. Sign in with both accounts to test Friends.");
-            notice.setBorder(BorderFactory.createEmptyBorder(8, 12, 0, 12));
-            panel.add(notice, BorderLayout.NORTH);
-            panel.add(new FriendsView(controller, viewModel), BorderLayout.CENTER);
-            node.setContent(panel);
+            JScrollPane scroll = new JScrollPane(new FriendsView(controller, viewModel, sessionActive));
+            scroll.setBorder(BorderFactory.createEmptyBorder());
+            scroll.setMinimumSize(new Dimension(0, 0));
+            node.setContent(scroll);
         });
-        register("Friends", FriendsViewModel.VIEW_NAME, node);
+        register("Friends", FriendsViewModel.VIEW_NAME, viewport);
         return this;
     }
 

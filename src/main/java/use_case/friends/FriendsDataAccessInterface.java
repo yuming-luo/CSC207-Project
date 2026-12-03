@@ -7,8 +7,6 @@ import java.util.List;
 public interface FriendsDataAccessInterface {
     List<String> findUsernames(String query);
 
-    boolean userExists(String username);
-
     List<FriendRequest> findRequests(String participant);
 
     FriendRequest findBetween(String first, String second);

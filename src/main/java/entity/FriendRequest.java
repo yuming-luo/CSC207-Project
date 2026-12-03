@@ -1,16 +1,23 @@
 package entity;
 
 import java.util.Objects;
+import java.util.UUID;
 
 /** A directed request whose acceptance represents a friendship for both participants. */
 public final class FriendRequest {
     public enum Status { PENDING, ACCEPTED, DECLINED }
 
+    private final UUID requestId;
     private final String sender;
     private final String receiver;
     private final Status status;
 
     public FriendRequest(String sender, String receiver, Status status) {
+        this(null, sender, receiver, status);
+    }
+
+    public FriendRequest(UUID requestId, String sender, String receiver, Status status) {
+        this.requestId = requestId;
         this.sender = Objects.requireNonNull(sender);
         this.receiver = Objects.requireNonNull(receiver);
         this.status = Objects.requireNonNull(status);
@@ -18,6 +25,8 @@ public final class FriendRequest {
             throw new IllegalArgumentException("A request needs two different users.");
         }
     }
+
+    public UUID getRequestId() { return requestId; }
 
     public String getSender() { return sender; }
 
@@ -40,7 +49,7 @@ public final class FriendRequest {
                 || (response != Status.ACCEPTED && response != Status.DECLINED)) {
             throw new IllegalArgumentException("Only the recipient can respond to a pending request.");
         }
-        return new FriendRequest(sender, receiver, response);
+        return new FriendRequest(requestId, sender, receiver, response);
     }
 
     @Override
@@ -49,11 +58,11 @@ public final class FriendRequest {
             return false;
         }
         FriendRequest request = (FriendRequest) other;
-        return sender.equals(request.sender) && receiver.equals(request.receiver) && status == request.status;
+        return Objects.equals(requestId, request.requestId) && sender.equals(request.sender) && receiver.equals(request.receiver) && status == request.status;
     }
 
     @Override
     public int hashCode() {
-        return Objects.hash(sender, receiver, status);
+        return Objects.hash(requestId, sender, receiver, status);
     }
 }
