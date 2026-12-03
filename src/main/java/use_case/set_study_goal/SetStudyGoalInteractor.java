@@ -6,6 +6,7 @@ import entity.StudyGoal;
 import java.time.LocalDate;
 
 import use_case.study_streak.DailyGoalTargetHistoryDataAccessInterface;
+import use_case.study_streak.StudyStorageException;
 
 /**
  * Interactor for the Set Study Goal use case.
@@ -50,31 +51,36 @@ public class SetStudyGoalInteractor implements SetStudyGoalInputBoundary {
                     "Target minutes must be positive");
         }
         else {
-            boolean doesExist =
-                    dataAccess.getGoal(inputData.getGoalType()) != null;
+            try {
+                boolean doesExist =
+                        dataAccess.getGoal(inputData.getGoalType()) != null;
 
-            StudyGoal goal = new StudyGoal(
-                    inputData.getGoalType(),
-                    inputData.getTargetMinutes());
+                StudyGoal goal = new StudyGoal(
+                        inputData.getGoalType(),
+                        inputData.getTargetMinutes());
 
-            dataAccess.save(goal);
+                dataAccess.save(goal);
 
-            // Record historical targets for DAILY goals only.
-            if (goal.getGoalType() == GoalType.DAILY
-                    && targetHistoryDao != null) {
+                // Record historical targets for DAILY goals only.
+                if (goal.getGoalType() == GoalType.DAILY
+                        && targetHistoryDao != null) {
 
-                targetHistoryDao.recordTargetChange(
-                        LocalDate.now(),
-                        goal.getTargetMinutes());
+                    targetHistoryDao.recordTargetChange(
+                            LocalDate.now(),
+                            goal.getTargetMinutes());
+                }
+
+                SetStudyGoalOutputData outputData =
+                        new SetStudyGoalOutputData(
+                                goal.getGoalType(),
+                                goal.getTargetMinutes(),
+                                doesExist);
+
+                outputBoundary.prepareSuccessView(outputData);
             }
-
-            SetStudyGoalOutputData outputData =
-                    new SetStudyGoalOutputData(
-                            goal.getGoalType(),
-                            goal.getTargetMinutes(),
-                            doesExist);
-
-            outputBoundary.prepareSuccessView(outputData);
+            catch (StudyStorageException error) {
+                outputBoundary.prepareFailView(error.getMessage());
+            }
         }
     }
 }

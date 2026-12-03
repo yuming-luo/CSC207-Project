@@ -10,10 +10,7 @@ import interface_adapter.view_study_history.ViewStudyHistoryPresenter;
 import interface_adapter.view_study_history.ViewStudyHistoryViewModel;
 import javafx.embed.swing.SwingNode;
 import javafx.scene.Node;
-import use_case.delete_study_goal.DeleteStudyGoalDataAccessInterface;
 import use_case.delete_study_goal.DeleteStudyGoalInteractor;
-import use_case.session.CurrentUser;
-import use_case.set_study_goal.SetStudyGoalDataAccessInterface;
 import use_case.set_study_goal.SetStudyGoalInteractor;
 import use_case.set_study_goal.SetStudyGoalOutputBoundary;
 import use_case.view_study_history.*;
@@ -21,17 +18,14 @@ import view.NavItem;
 import view.SetStudyGoalView;
 import view.ViewStudyHistoryPanel;
 
-import data_access.InMemoryDailyGoalTargetHistoryDataAccessObject;
-import use_case.study_streak.DailyGoalTargetHistoryDataAccessInterface;
+import data_access.SupabaseStudyDataAccessObject;
 
-import data_access.InMemoryStudyStreakDataAccessObject;
 
 import interface_adapter.study_streak.StudyStreakController;
 import interface_adapter.study_streak.StudyStreakPresenter;
 import interface_adapter.study_streak.StudyStreakViewModel;
 
 import use_case.study_streak.StudyStreakCalculator;
-import use_case.study_streak.StudyStreakDataAccessInterface;
 import use_case.study_streak.StudyStreakInteractor;
 
 import interface_adapter.study_goal_progress.StudyGoalProgressController;
@@ -43,7 +37,6 @@ import use_case.study_goal_progress.StudyGoalProgressInteractor;
 
 import javax.swing.*;
 import java.awt.*;
-import java.time.LocalDateTime;
 import java.util.ArrayList;
 
 import javafx.geometry.Pos;
@@ -59,9 +52,8 @@ import java.util.HashMap;
 import java.util.Map;
 
 public class ContentBuilder {
-    private final SetStudyGoalDataAccessInterface studyGoalDao;
+    private final SupabaseStudyDataAccessObject studyGoalDao;
     private final StudySessionDataAccessInterface studySessionDao;
-    private final CurrentUser currentUser;
 
 
     private final ContentPane content;
@@ -71,13 +63,11 @@ public class ContentBuilder {
 
     public ContentBuilder(
             ContentPane content,
-            SetStudyGoalDataAccessInterface studyGoalDao,
-            StudySessionDataAccessInterface sessionDao,
-            CurrentUser currentUser) {
+            SupabaseStudyDataAccessObject studyGoalDao,
+            StudySessionDataAccessInterface sessionDao) {
         this.content = content;
         this.studyGoalDao = studyGoalDao;
         this.studySessionDao = sessionDao;
-        this.currentUser = currentUser;
     }
 
     public ArrayList<NavItem> getNavItems() {
@@ -96,28 +86,31 @@ public class ContentBuilder {
     }
 
     public ContentBuilder addStudyGoalView() {
-        // Shared history of DAILY goal target changes.
-        DailyGoalTargetHistoryDataAccessInterface targetHistoryDao =
-                new InMemoryDailyGoalTargetHistoryDataAccessObject();
+        SwingNode node = new SwingNode();
+        SwingUtilities.invokeLater(() -> node.setContent(buildStudyGoalView()));
+        StackPane.setAlignment(node, Pos.TOP_LEFT);
+        register("Study Goal", SetStudyGoalViewModel.VIEW_NAME, node);
+        return this;
+    }
+
+    private SetStudyGoalView buildStudyGoalView() {
         SetStudyGoalViewModel studyGoalViewModel = new SetStudyGoalViewModel();
         SetStudyGoalOutputBoundary presenter = new SetStudyGoalPresenter(studyGoalViewModel);
         SetStudyGoalInteractor interactor =
                 new SetStudyGoalInteractor(
                         studyGoalDao,
-                        presenter,
-                        targetHistoryDao);
+                        presenter);
         SetStudyGoalController controller = new SetStudyGoalController(interactor);
 
         // Delete Study Goal components.
         DeleteStudyGoalPresenter deletePresenter = new DeleteStudyGoalPresenter(studyGoalViewModel);
         DeleteStudyGoalInteractor deleteInteractor =
                 new DeleteStudyGoalInteractor(
-                        (DeleteStudyGoalDataAccessInterface) studyGoalDao,
-                        deletePresenter,
-                        targetHistoryDao);
+                        studyGoalDao,
+                        deletePresenter);
         DeleteStudyGoalController deleteController = new DeleteStudyGoalController(deleteInteractor);
 
-        SetStudyGoalView view = new SetStudyGoalView(controller, deleteController, studyGoalViewModel);
+        SetStudyGoalView view = new SetStudyGoalView(controller, deleteController, studyGoalViewModel, true);
 
         // Study Goal Progress components.
         StudyGoalProgressViewModel progressViewModel =
@@ -143,9 +136,6 @@ public class ContentBuilder {
         view.bindProgressController(progressController);
 
         // Study Streak components.
-        StudyStreakDataAccessInterface streakDao =
-                new InMemoryStudyStreakDataAccessObject();
-
         StudyStreakViewModel streakViewModel =
                 new StudyStreakViewModel();
 
@@ -158,12 +148,14 @@ public class ContentBuilder {
 
         StudyStreakInteractor streakInteractor =
                 new StudyStreakInteractor(
-                        streakDao,
+                        studyGoalDao,
                         studyGoalDao,
                         minutesCalculator,
                         streakCalculator,
                         streakPresenter,
-                        targetHistoryDao);
+                        studyGoalDao,
+                        studyGoalDao,
+                        false);
 
         StudyStreakController streakController =
                 new StudyStreakController(streakInteractor);
@@ -172,28 +164,10 @@ public class ContentBuilder {
         view.bindStreakViewModel(streakViewModel);
         view.bindStreakController(streakController);
 
-        Node studyGoalNode = wrapSwing(view);
-
-// Position the Study Goal content at the top-left.
-        StackPane.setAlignment(studyGoalNode, Pos.TOP_LEFT);
-
-        register("Study Goal",
-                studyGoalViewModel.VIEW_NAME,
-                studyGoalNode);
-
-        return this;
+        return view;
     }
 
     public ContentBuilder addStudyHistoryView() {
-        // Add a sample session to test the DAO
-        StudyHistoryEntry testSession = new StudyHistoryEntry(
-                LocalDateTime.now(),
-                50,
-                "Coffee"
-        );
-
-        studySessionDao.addSession(testSession);
-
         ViewStudyHistoryViewModel studyHistoryViewModel = new ViewStudyHistoryViewModel();
         ViewStudyHistoryOutputBoundary presenter = new ViewStudyHistoryPresenter(studyHistoryViewModel);
         ViewStudyHistoryInputBoundary interactor = new ViewStudyHistoryInteractor(studySessionDao, presenter);

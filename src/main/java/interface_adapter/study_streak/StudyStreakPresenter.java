@@ -39,7 +39,8 @@ public class StudyStreakPresenter
 
         StudyStreakState state = new StudyStreakState(
                 outputData.getCurrentStreak(),
-                outputData.getLongestStreak());
+                outputData.getLongestStreak(),
+                outputData.getUnlockedAchievements());
 
         viewModel.setState(state);
     }

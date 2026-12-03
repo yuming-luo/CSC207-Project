@@ -9,6 +9,7 @@ import use_case.session.UserSession;
 import java.io.IOException;
 import java.util.Map;
 import java.util.Set;
+import java.util.UUID;
 
 public class SupabaseRestClient {
     private static final MediaType JSON = MediaType.get("application/json");
@@ -16,9 +17,18 @@ public class SupabaseRestClient {
             Set.of("select", "order", "limit", "offset", "and", "or", "columns", "on_conflict");
     private final OkHttpClient client;
     private final SupabaseAuthClient auth;
+    private final UserSession session;
+    private final UUID expectedUser;
 
     public SupabaseRestClient(OkHttpClient client, UserSession userSession) {
+        this(client, userSession, null);
+    }
+
+    /** Binds feature requests to the account that opened the screen. */
+    public SupabaseRestClient(OkHttpClient client, UserSession userSession, UUID expectedUser) {
         this.client = client;
+        this.session = userSession;
+        this.expectedUser = expectedUser;
         this.auth = new SupabaseAuthClient(client, userSession);
     }
     public JsonArray select(String table, String query) throws Exception {
@@ -76,7 +86,16 @@ public class SupabaseRestClient {
     }
 
     private String call(String method, HttpUrl url, String json) throws IOException {
-        String accessToken = auth.currentAccessToken();
+        String accessToken;
+        synchronized (session) {
+            if (expectedUser != null && !expectedUser.equals(session.getCurrentUserId())) {
+                throw new IOException("The original study session has signed out.");
+            }
+            accessToken = auth.currentAccessToken();
+            if (expectedUser != null && !expectedUser.equals(session.getCurrentUserId())) {
+                throw new IOException("The original study session has changed.");
+            }
+        }
 
         RequestBody body = json == null ? null : RequestBody.create(json, JSON);
 
