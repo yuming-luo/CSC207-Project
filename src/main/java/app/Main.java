@@ -1,10 +1,12 @@
 package app;
 
-
-import data_access.InMemoryCalendarEventDataAccessObject;
-import data_access.InMemoryStudyGoalDataAccessObject;
+import data_access.SupabaseRestClient;
+import data_access.SupabaseStudyDataAccessObject;
+import okhttp3.OkHttpClient;
+import java.time.Clock;
+import java.util.UUID;
 import data_access.InMemoryStudySessionDataAccessObject;
-import data_access.InMemoryUserDataAccessObject;
+import data_access.SupabaseUserDataAccessObject;
 import interface_adapter.ViewManagerModel;
 import javafx.application.Application;
 import javafx.application.Platform;
@@ -12,17 +14,18 @@ import javafx.scene.Scene;
 import javafx.scene.layout.StackPane;
 import javafx.scene.text.Font;
 import javafx.stage.Stage;
-import use_case.google_calendar.CalendarEventDataAccessInterface;
-import use_case.login.LoginUserDataAccessInterface;
-import use_case.set_study_goal.SetStudyGoalDataAccessInterface;
+import use_case.logout.LogoutInteractor;
 import use_case.view_study_history.StudySessionDataAccessInterface;
+import use_case.session.UserSession;
 import view.ViewManager;
-
-import java.time.Clock;
+import data_access.InMemoryCalendarEventDataAccessObject;
+import use_case.google_calendar.CalendarEventDataAccessInterface;
 
 public class Main extends Application {
 
-    private final LoginUserDataAccessInterface userDao = new InMemoryUserDataAccessObject();
+    private final UserSession userSession = new UserSession();
+    private final SupabaseUserDataAccessObject userDao =
+            new SupabaseUserDataAccessObject(userSession);
     private final CalendarEventDataAccessInterface calendarDao =
             new InMemoryCalendarEventDataAccessObject(Clock.systemUTC());
     private StackPane root;
@@ -42,37 +45,46 @@ public class Main extends Application {
     }
 
     private void showAuth() {
-        AuthBuilder auth = new AuthBuilder(userDao);
+        AuthBuilder auth = new AuthBuilder(userDao, userDao, userSession);
         root.getChildren().setAll(auth.build());
 
         auth.getLoginViewModel().addPropertyChangeListener(event -> {
             if ("state".equals(event.getPropertyName())
                     && auth.getLoginViewModel().getState().isLoggedIn()) {
-                String username = auth.getLoginViewModel().getState().getUsername();
-                Platform.runLater(() -> showApp(username));
+                Platform.runLater(this::showApp);
             }
         });
     }
 
-    private void showApp(String username) {
+    private void showApp() {
+        UUID userId = userSession.getCurrentUserId();
+        if (userId == null) {
+            return;
+        }
         ContentPane content = new ContentPane();
         ViewManagerModel model = new ViewManagerModel();
         new ViewManager(content, model);
 
-        SetStudyGoalDataAccessInterface goalDao = new InMemoryStudyGoalDataAccessObject();
+        SupabaseRestClient studyClient = new SupabaseRestClient(new OkHttpClient.Builder()
+                .callTimeout(15, java.util.concurrent.TimeUnit.SECONDS).build(),
+                userSession, userId);
+        SupabaseStudyDataAccessObject goalDao = new SupabaseStudyDataAccessObject(studyClient, Clock.systemDefaultZone());
         StudySessionDataAccessInterface sessionDao = new InMemoryStudySessionDataAccessObject();
 
         ContentBuilder builder = new ContentBuilder(content, goalDao, sessionDao)
                 .addStudyGoalView()
                 .addStudyHistoryView()
-                .addCalendarView(username, calendarDao);
+                .addFocusSessionView()
+                .addCalendarView(userId.toString(), calendarDao);
 
         model.setState(builder.getNavItems().get(0).viewName());
         model.notifyViewChanged();
 
         AppFrame frame = new AppFrame(content, model, builder.getNavItems());
         frame.addLogoutListener(e -> {
-            if (AppFrame.LOGOUT_CLICKED.equals(e.getPropertyName())) showAuth();
+            if (AppFrame.LOGOUT_CLICKED.equals(e.getPropertyName())) {
+                new LogoutInteractor(this::showAuth, userSession, userDao::signOut).execute();
+            }
         });
         root.getChildren().setAll(frame);
 

@@ -25,6 +25,10 @@ import javax.swing.JProgressBar;
 import interface_adapter.study_goal_progress.StudyGoalProgressState;
 import interface_adapter.study_goal_progress.StudyGoalProgressViewModel;
 import javax.swing.SwingUtilities;
+import javax.swing.SwingWorker;
+import java.util.ArrayDeque;
+import java.util.Queue;
+import java.util.concurrent.ExecutionException;
 
 import interface_adapter.study_goal_progress.StudyGoalProgressController;
 import java.time.LocalDate;
@@ -86,10 +90,19 @@ public class SetStudyGoalView extends JPanel
 
     private StudyGoalProgressController progressController;
     private StudyStreakController streakController;
+    private final boolean backgroundRequests;
+    private final Queue<Runnable> requests = new ArrayDeque<>();
+    private boolean requestRunning;
 
     public SetStudyGoalView(SetStudyGoalController controller,
                             DeleteStudyGoalController deleteController,
                             SetStudyGoalViewModel viewModel) {
+        this(controller, deleteController, viewModel, false);
+    }
+
+    public SetStudyGoalView(SetStudyGoalController controller, DeleteStudyGoalController deleteController,
+                            SetStudyGoalViewModel viewModel, boolean backgroundRequests) {
+        this.backgroundRequests = backgroundRequests;
         this.controller = controller;
         this.deleteController = deleteController;
         this.viewModel = viewModel;
@@ -197,7 +210,7 @@ public class SetStudyGoalView extends JPanel
                 GoalType goalType =
                         (GoalType) goalTypeBox.getSelectedItem();
 
-                controller.execute(goalType, minutes);
+                runStudyRequest(() -> controller.execute(goalType, minutes));
             }
             catch (NumberFormatException error) {
                 messageLabel.setText("Please enter numbers.");
@@ -208,7 +221,7 @@ public class SetStudyGoalView extends JPanel
             GoalType goalType =
                     (GoalType) goalTypeBox.getSelectedItem();
 
-            deleteController.execute(goalType);
+            runStudyRequest(() -> deleteController.execute(goalType));
         });
 
         viewModel.addPropertyChangeListener(this);
@@ -219,6 +232,15 @@ public class SetStudyGoalView extends JPanel
     @Override
     public void propertyChange(PropertyChangeEvent event) {
         SetStudyGoalState state = viewModel.getState();
+        if (backgroundRequests && !SwingUtilities.isEventDispatchThread()) {
+            SwingUtilities.invokeLater(() -> renderGoalState(state));
+        }
+        else {
+            renderGoalState(state);
+        }
+    }
+
+    private void renderGoalState(SetStudyGoalState state) {
 
         if (!state.getError().isEmpty()) {
             messageLabel.setText(state.getError());
@@ -376,7 +398,7 @@ public class SetStudyGoalView extends JPanel
             return;
         }
 
-        streakController.execute(LocalDate.now());
+        runStudyRequest(() -> streakController.execute(LocalDate.now()));
     }
 
     /**
@@ -439,6 +461,49 @@ public class SetStudyGoalView extends JPanel
     /**
      * Requests the latest progress for the selected goal.
      */
+    private void runStudyRequest(Runnable operation) {
+        if (!backgroundRequests) {
+            operation.run();
+            return;
+        }
+        requests.add(operation);
+        if (!requestRunning) {
+            runNextRequest();
+        }
+    }
+
+    private void runNextRequest() {
+        Runnable next = requests.poll();
+        requestRunning = next != null;
+        if (!requestRunning) {
+            return;
+        }
+        new SwingWorker<Void, Void>() {
+            @Override
+            protected Void doInBackground() {
+                next.run();
+                return null;
+            }
+
+            @Override
+            protected void done() {
+                try {
+                    get();
+                }
+                catch (InterruptedException error) {
+                    Thread.currentThread().interrupt();
+                    messageLabel.setText("Study request interrupted.");
+                }
+                catch (ExecutionException error) {
+                    messageLabel.setText("Could not load saved study data.");
+                }
+                finally {
+                    runNextRequest();
+                }
+            }
+        }.execute();
+    }
+
     private void refreshProgress() {
         if (progressController == null) {
             return;
@@ -448,9 +513,7 @@ public class SetStudyGoalView extends JPanel
                 (GoalType) goalTypeBox.getSelectedItem();
 
         if (selectedGoalType != null) {
-            progressController.execute(
-                    selectedGoalType,
-                    LocalDate.now());
+            runStudyRequest(() -> progressController.execute(selectedGoalType, LocalDate.now()));
         }
     }
 }

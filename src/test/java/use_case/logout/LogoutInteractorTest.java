@@ -3,30 +3,38 @@ package use_case.logout;
 import static org.junit.jupiter.api.Assertions.*;
 
 import org.junit.jupiter.api.Test;
+import use_case.session.UserSession;
+
+import java.util.UUID;
 
 public class LogoutInteractorTest {
 
     @Test
     void testSuccessfulLogout() {
 
-        // Capture the logout result
+        UserSession userSession = new UserSession();
+        userSession.setCurrentUserId(UUID.randomUUID());
+
         final boolean[] success = {false};
 
-        LogoutOutputBoundary presenter = new LogoutOutputBoundary() {
+        LogoutOutputBoundary presenter =
+                new LogoutOutputBoundary() {
 
-            @Override
-            public void prepareSuccessView() {
-                success[0] = true;
-            }
-        };
+                    @Override
+                    public void prepareSuccessView() {
+                        success[0] = true;
+                    }
+                };
 
-        // Execute the logout use case
+        assertTrue(userSession.isLoggedIn());
+
         LogoutInteractor interactor =
-                new LogoutInteractor(presenter);
+                new LogoutInteractor(presenter, userSession);
 
         interactor.execute();
 
-        // Verify the presenter was notified
         assertTrue(success[0]);
+        assertFalse(userSession.isLoggedIn());
+        assertNull(userSession.getCurrentUserId());
     }
 }
