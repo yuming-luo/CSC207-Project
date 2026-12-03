@@ -4,7 +4,7 @@ import entity.CalendarEvent;
 import java.util.List;
 
 public final class CalendarOutputData {
-    public enum Result { LOADED, CREATED, UPDATED, DELETED, ERROR }
+    public enum Result { CONNECTED, DISCONNECTED, LOADED, CREATED, UPDATED, DELETED, ERROR }
 
     private final Result result;
     private final List<CalendarEvent> events;

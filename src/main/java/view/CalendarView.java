@@ -8,6 +8,8 @@ import use_case.google_calendar.CalendarInputData;
 import javax.swing.*;
 import java.awt.BorderLayout;
 import java.awt.Component;
+import java.awt.Dimension;
+import java.awt.Rectangle;
 import java.awt.FlowLayout;
 import java.awt.GridLayout;
 import java.time.LocalDate;
@@ -18,12 +20,15 @@ import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
 import java.util.List;
 import java.util.concurrent.ExecutionException;
+import java.util.function.BooleanSupplier;
 
 import use_case.google_calendar.CalendarOutputData.Result;
 import static use_case.google_calendar.CalendarOutputData.Result.LOADED;
 
 /** Calendar panel hosted by StudyNook's JavaFX shell. Storage calls run off the Swing thread. */
-public final class CalendarView extends JPanel {
+public final class CalendarView extends JPanel implements Scrollable {
+    private static final int COMPACT_WIDTH = 410;
+    private static final int PREFERRED_HEIGHT = 355;
     private static final DateTimeFormatter DATE_TIME = DateTimeFormatter.ofPattern("uuuu-MM-dd HH:mm");
 
     private final CalendarController controller;
@@ -43,9 +48,21 @@ public final class CalendarView extends JPanel {
     private final JButton delete = new JButton("Delete");
     private Runnable activeFilter;
     private boolean busy;
+    private final BooleanSupplier sessionActive;
+    private final boolean live;
+    private final JLabel connectionStatus = new JLabel();
+    private final JButton connect = new JButton("Connect Google Calendar");
+    private final JButton disconnect = new JButton("Disconnect Google Calendar");
 
     public CalendarView(CalendarController controller, CalendarViewModel model, ZoneId zone) {
+        this(controller, model, zone, null);
+    }
+
+    public CalendarView(CalendarController controller, CalendarViewModel model, ZoneId zone,
+                        BooleanSupplier sessionActive) {
         super(new BorderLayout(8, 8));
+        this.live = sessionActive != null;
+        this.sessionActive = live ? sessionActive : () -> true;
         this.controller = controller;
         this.model = model;
         this.zone = zone;
@@ -56,18 +73,19 @@ public final class CalendarView extends JPanel {
         through.setText(last.toString());
         setActiveFilter(() -> controller.viewRange(today, last), rangeLabel(today, last));
 
-        JPanel header = new JPanel(new BorderLayout());
-        header.add(new JLabel("Local preview • Google account disconnected • " + zone), BorderLayout.NORTH);
-        JPanel range = new JPanel(new FlowLayout(FlowLayout.LEADING, 4, 4));
-        range.add(upcoming);
-        range.add(new JLabel("From"));
-        range.add(from);
-        range.add(new JLabel("Through"));
-        range.add(through);
-        range.add(filter);
-        range.add(refresh);
-        header.add(range, BorderLayout.CENTER);
-        header.add(mode, BorderLayout.SOUTH);
+        JPanel header = new JPanel();
+        header.setLayout(new BoxLayout(header, BoxLayout.Y_AXIS));
+        header.add(controlRow(connectionStatus));
+        if (live) {
+            header.add(controlRow(connect, disconnect));
+        }
+        JLabel fromLabel = new JLabel("From");
+        fromLabel.setLabelFor(from);
+        JLabel throughLabel = new JLabel("Through");
+        throughLabel.setLabelFor(through);
+        header.add(controlRow(fromLabel, from, throughLabel, through));
+        header.add(controlRow(upcoming, filter, refresh));
+        header.add(controlRow(mode));
         add(header, BorderLayout.NORTH);
 
         events.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
@@ -78,7 +96,7 @@ public final class CalendarView extends JPanel {
                                                            boolean selected, boolean focus) {
                 JLabel label = (JLabel) super.getListCellRendererComponent(list, value, index, selected, focus);
                 CalendarEvent event = (CalendarEvent) value;
-                String when = event.isAllDay() ? event.getStartTime().toLocalDate() + " • All day"
+                String when = event.isAllDay() ? allDayLabel(event)
                         : local(event.getStartTime()).format(DATE_TIME) + " – " + local(event.getEndTime()).format(DATE_TIME);
                 label.setText(when + "   " + event.getTitle());
                 return label;
@@ -93,10 +111,7 @@ public final class CalendarView extends JPanel {
         details.getAccessibleContext().setAccessibleName("Event description");
         JPanel footer = new JPanel(new BorderLayout());
         footer.add(new JScrollPane(details), BorderLayout.CENTER);
-        JPanel actions = new JPanel(new FlowLayout(FlowLayout.LEADING));
-        actions.add(create);
-        actions.add(edit);
-        actions.add(delete);
+        JPanel actions = controlRow(create, edit, delete);
         JPanel controls = new JPanel(new BorderLayout());
         controls.add(actions, BorderLayout.NORTH);
         controls.add(message, BorderLayout.SOUTH);
@@ -109,7 +124,66 @@ public final class CalendarView extends JPanel {
         create.addActionListener(event -> openForm(null));
         edit.addActionListener(event -> openForm(events.getSelectedValue()));
         delete.addActionListener(event -> confirmDelete());
-        load(activeFilter, mode.getText());
+        connect.addActionListener(event -> changeConnection(controller::connect, true));
+        disconnect.addActionListener(event -> changeConnection(controller::disconnect, false));
+        if (live) {
+            changeConnection(controller::checkConnection, true);
+        }
+        else {
+            load(activeFilter, mode.getText());
+        }
+    }
+
+    private static JPanel controlRow(Component... controls) {
+        JPanel row = new JPanel(new FlowLayout(FlowLayout.LEADING, 4, 2));
+        for (Component control : controls) {
+            row.add(control);
+        }
+        return row;
+    }
+
+    @Override
+    public Dimension getPreferredSize() {
+        return new Dimension(COMPACT_WIDTH, Math.max(PREFERRED_HEIGHT, getMinimumSize().height));
+    }
+
+    @Override
+    public Dimension getPreferredScrollableViewportSize() {
+        return getPreferredSize();
+    }
+
+    @Override
+    public boolean getScrollableTracksViewportWidth() {
+        return getParent() != null && getParent().getWidth() >= COMPACT_WIDTH;
+    }
+
+    @Override
+    public boolean getScrollableTracksViewportHeight() {
+        return getParent() != null && getParent().getHeight() >= getPreferredSize().height;
+    }
+
+    @Override
+    public int getScrollableUnitIncrement(Rectangle visible, int orientation, int direction) {
+        return 16;
+    }
+
+    @Override
+    public int getScrollableBlockIncrement(Rectangle visible, int orientation, int direction) {
+        return Math.max(16, (orientation == SwingConstants.VERTICAL ? visible.height : visible.width) - 16);
+    }
+
+    private void changeConnection(Runnable operation, boolean loadIfConnected) {
+        final String[] feedback = new String[1];
+        runInBackground(() -> {
+            operation.run();
+            feedback[0] = model.getMessage();
+            if (loadIfConnected && model.isConnected() && sessionActive.getAsBoolean()) {
+                activeFilter.run();
+                if (!model.getMessage().isEmpty()) {
+                    feedback[0] = model.getMessage();
+                }
+            }
+        }, () -> render(feedback[0]));
     }
 
     private void selectRange() {
@@ -198,9 +272,10 @@ public final class CalendarView extends JPanel {
         runInBackground(() -> {
             mutation.run();
             feedback[0] = model.getMessage();
-            if (model.getResult() != Result.ERROR) {
+            if (model.getResult() != Result.ERROR && model.getResult() != Result.DISCONNECTED
+                    && sessionActive.getAsBoolean()) {
                 nextFilter.run();
-                if (model.getResult() == Result.ERROR) {
+                if (model.getResult() == Result.ERROR || model.getResult() == Result.DISCONNECTED) {
                     feedback[0] += " Refresh failed: " + model.getMessage();
                 }
             }
@@ -215,16 +290,24 @@ public final class CalendarView extends JPanel {
     }
 
     private void runInBackground(Runnable operation, Runnable finished) {
+        if (busy || !sessionActive.getAsBoolean()) {
+            return;
+        }
         setBusy(true);
         new SwingWorker<Void, Void>() {
             @Override
             protected Void doInBackground() {
-                operation.run();
+                if (sessionActive.getAsBoolean()) {
+                    operation.run();
+                }
                 return null;
             }
 
             @Override
             protected void done() {
+                if (!sessionActive.getAsBoolean()) {
+                    return;
+                }
                 try {
                     get();
                     finished.run();
@@ -244,7 +327,7 @@ public final class CalendarView extends JPanel {
     }
 
     private void render(String feedback) {
-        if (model.getResult() == LOADED) {
+        if (model.getResult() == LOADED || model.getResult() == Result.DISCONNECTED) {
             List<CalendarEvent> rows = model.getEvents();
             events.setListData(rows.toArray(new CalendarEvent[0]));
         }
@@ -254,19 +337,33 @@ public final class CalendarView extends JPanel {
 
     private void setBusy(boolean value) {
         busy = value;
+        boolean connected = !live || model.isConnected();
         for (JButton button : List.of(upcoming, filter, refresh, create)) {
-            button.setEnabled(!busy);
+            button.setEnabled(!busy && connected);
         }
+        connect.setVisible(live && !connected);
+        disconnect.setVisible(live && connected);
+        connect.setEnabled(!busy && !connected);
+        disconnect.setEnabled(!busy && connected);
+        String status = live ? (connected ? "Google Calendar connected" : "Google Calendar disconnected")
+                : "Local preview";
+        connectionStatus.setText((busy ? "Working… • " : "") + status + " • " + zone);
         updateSelection();
     }
 
     private void updateSelection() {
         CalendarEvent selected = events.getSelectedValue();
         details.setText(selected == null ? "" : selected.getDescription());
-        boolean saved = selected != null && selected.getEventId() != null;
+        boolean saved = (!live || model.isConnected()) && selected != null && selected.getEventId() != null;
         edit.setEnabled(!busy && saved && selected.isEditable()
                 && local(selected.getStartTime()).toLocalDate().equals(local(selected.getEndTime()).toLocalDate()));
         delete.setEnabled(!busy && saved && selected.isDeletable());
+    }
+
+    private static String allDayLabel(CalendarEvent event) {
+        LocalDate first = event.getStartTime().toLocalDate();
+        LocalDate last = event.getEndTime().toLocalDate().minusDays(1);
+        return (last.isAfter(first) ? first + " – " + last : first.toString()) + " • All day";
     }
 
     private ZonedDateTime local(ZonedDateTime time) {

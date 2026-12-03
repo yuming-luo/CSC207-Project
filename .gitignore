@@ -11,3 +11,8 @@ out/
 *.iml
 
 env
+# Local Google OAuth configuration and cached authorizations
+credentials.json
+tokens/
+google-calendar-tokens/
+client_secret*.json

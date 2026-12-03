@@ -23,6 +23,8 @@ import interface_adapter.google_calendar.CalendarPresenter;
 import interface_adapter.google_calendar.CalendarViewModel;
 import use_case.google_calendar.CalendarEventDataAccessInterface;
 import use_case.google_calendar.CalendarInteractor;
+import use_case.google_calendar.CalendarConnectionAccess;
+import java.util.function.BooleanSupplier;
 import view.CalendarView;
 import java.time.ZoneId;
 
@@ -49,6 +51,7 @@ import java.util.ArrayList;
 
 import javafx.geometry.Pos;
 import javafx.scene.layout.StackPane;
+import javafx.scene.shape.Rectangle;
 
 import interface_adapter.focus_session.FocusSessionController;
 import interface_adapter.focus_session.FocusSessionPresenter;
@@ -177,21 +180,32 @@ public class ContentBuilder {
 
     public ContentBuilder addCalendarView(
             String userId,
-            CalendarEventDataAccessInterface calendarDao) {
+            CalendarEventDataAccessInterface calendarDao,
+            CalendarConnectionAccess connection, BooleanSupplier sessionActive) {
 
         ZoneId zone = ZoneId.systemDefault();
         CalendarViewModel viewModel = new CalendarViewModel();
         CalendarPresenter presenter = new CalendarPresenter(viewModel);
 
         CalendarController controller = new CalendarController(
-                new CalendarInteractor(userId, zone, calendarDao, presenter));
+                new CalendarInteractor(userId, zone, calendarDao, presenter, connection));
 
         SwingNode node = new SwingNode();
+        StackPane viewport = new StackPane(node);
+        viewport.setMinSize(0, 0);
+        Rectangle clip = new Rectangle();
+        clip.widthProperty().bind(viewport.widthProperty());
+        clip.heightProperty().bind(viewport.heightProperty());
+        viewport.setClip(clip);
 
-        SwingUtilities.invokeLater(() ->
-                node.setContent(new CalendarView(controller, viewModel, zone)));
+        SwingUtilities.invokeLater(() -> {
+            JScrollPane scroll = new JScrollPane(new CalendarView(controller, viewModel, zone, sessionActive));
+            scroll.setBorder(BorderFactory.createEmptyBorder());
+            scroll.setMinimumSize(new Dimension(0, 0));
+            node.setContent(scroll);
+        });
 
-        register("Calendar", CalendarViewModel.VIEW_NAME, node);
+        register("Calendar", CalendarViewModel.VIEW_NAME, viewport);
 
         return this;
     }

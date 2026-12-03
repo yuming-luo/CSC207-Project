@@ -11,11 +11,13 @@ import use_case.google_calendar.CalendarInteractor;
 import javax.swing.JButton;
 import javax.swing.JLabel;
 import javax.swing.JList;
+import javax.swing.JScrollPane;
 import javax.swing.JTextField;
 import javax.swing.JTextArea;
 import javax.swing.SwingUtilities;
 import java.awt.Component;
 import java.awt.Container;
+import java.awt.Rectangle;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
@@ -94,6 +96,62 @@ class CalendarViewTest {
             button(panel[0], "Refresh").doClick(0);
         });
         assertModeAndCount(panel[0], "Viewing: Date range", 2);
+    }
+
+    @Test
+    void controlsFitTheDefaultContentAreaAndRemainReachableOnResize() throws Exception {
+        ZoneOffset zone = ZoneOffset.UTC;
+        ZonedDateTime date = LocalDate.now(zone).atStartOfDay(zone);
+        InMemoryCalendarEventDataAccessObject store = new InMemoryCalendarEventDataAccessObject(Clock.systemUTC());
+        store.createEvent("alice", new CalendarEvent(null, "primary", "Long event title ".repeat(25), "",
+                date, date.plusDays(1)));
+        CalendarView[] panel = new CalendarView[1];
+        waitForLoad(panel, () -> {
+            CalendarViewModel model = new CalendarViewModel();
+            panel[0] = new CalendarView(new CalendarController(
+                    new CalendarInteractor("alice", zone, store, new CalendarPresenter(model))), model, zone);
+        });
+
+        SwingUtilities.invokeAndWait(() -> {
+            CalendarView calendar = panel[0];
+            JScrollPane scroll = new JScrollPane(calendar);
+            resize(scroll, 675, 475);
+            assertFalse(scroll.getHorizontalScrollBar().isVisible());
+            assertFalse(scroll.getVerticalScrollBar().isVisible());
+            for (String label : new String[]{"Upcoming", "Show range", "Refresh", "New event", "Edit", "Delete"}) {
+                JButton control = button(calendar, label);
+                Rectangle bounds = SwingUtilities.convertRectangle(control.getParent(), control.getBounds(), calendar);
+                assertTrue(scroll.getViewport().getViewRect().contains(bounds), label);
+            }
+
+            resize(scroll, 300, 240);
+            assertTrue(scroll.getVerticalScrollBar().isVisible());
+            assertTrue(scroll.getHorizontalScrollBar().isVisible());
+            JButton delete = button(calendar, "Delete");
+            Rectangle deleteBounds = SwingUtilities.convertRectangle(delete.getParent(), delete.getBounds(), calendar);
+            calendar.scrollRectToVisible(deleteBounds);
+            assertTrue(scroll.getViewport().getViewRect().contains(deleteBounds));
+
+            resize(scroll, 850, 550);
+            assertFalse(scroll.getHorizontalScrollBar().isVisible());
+            assertFalse(scroll.getVerticalScrollBar().isVisible());
+            assertTrue(scroll.getViewport().getViewRect().contains(deleteBounds));
+        });
+    }
+
+    private static void resize(JScrollPane scroll, int width, int height) {
+        scroll.setSize(width, height);
+        layout(scroll);
+        layout(scroll);
+    }
+
+    private static void layout(Container component) {
+        component.doLayout();
+        for (Component child : component.getComponents()) {
+            if (child instanceof Container) {
+                layout((Container) child);
+            }
+        }
     }
 
     private static void waitForLoad(CalendarView[] panel, Runnable start) throws Exception {

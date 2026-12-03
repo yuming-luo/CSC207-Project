@@ -4,6 +4,9 @@ import entity.CalendarEvent;
 import java.time.LocalDate;
 
 public interface CalendarInputBoundary {
+    void checkConnection();
+    void connect();
+    void disconnect();
     void viewUpcoming();
     void viewRange(LocalDate from, LocalDate through);
     void create(CalendarInputData input);

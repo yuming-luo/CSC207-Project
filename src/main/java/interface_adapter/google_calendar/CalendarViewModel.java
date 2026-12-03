@@ -10,14 +10,24 @@ public final class CalendarViewModel {
     private List<CalendarEvent> events = List.of();
     private Result result;
     private String message = "";
+    private boolean connected;
 
     void apply(Result result, List<CalendarEvent> events, String message) {
+        if (result == Result.CONNECTED) {
+            connected = true;
+        }
+        else if (result == Result.DISCONNECTED) {
+            connected = false;
+            this.events = List.of();
+        }
         if (result == Result.LOADED) {
             this.events = List.copyOf(events);
         }
         this.result = result;
         this.message = message;
     }
+
+    public boolean isConnected() { return connected; }
 
     public List<CalendarEvent> getEvents() { return events; }
 

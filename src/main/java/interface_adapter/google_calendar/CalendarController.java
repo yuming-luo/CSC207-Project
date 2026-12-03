@@ -13,6 +13,12 @@ public final class CalendarController {
         this.input = input;
     }
 
+    public void checkConnection() { input.checkConnection(); }
+
+    public void connect() { input.connect(); }
+
+    public void disconnect() { input.disconnect(); }
+
     public void viewUpcoming() { input.viewUpcoming(); }
 
     public void viewRange(LocalDate from, LocalDate through) { input.viewRange(from, through); }

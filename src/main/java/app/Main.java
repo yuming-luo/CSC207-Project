@@ -18,16 +18,15 @@ import use_case.logout.LogoutInteractor;
 import use_case.view_study_history.StudySessionDataAccessInterface;
 import use_case.session.UserSession;
 import view.ViewManager;
-import data_access.InMemoryCalendarEventDataAccessObject;
-import use_case.google_calendar.CalendarEventDataAccessInterface;
+import api.GoogleCalendarData;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 public class Main extends Application {
 
     private final UserSession userSession = new UserSession();
     private final SupabaseUserDataAccessObject userDao =
             new SupabaseUserDataAccessObject(userSession);
-    private final CalendarEventDataAccessInterface calendarDao =
-            new InMemoryCalendarEventDataAccessObject(Clock.systemUTC());
+    private final GoogleCalendarData calendarDao = new GoogleCalendarData();
     private StackPane root;
 
     @Override
@@ -71,11 +70,13 @@ public class Main extends Application {
         SupabaseStudyDataAccessObject goalDao = new SupabaseStudyDataAccessObject(studyClient, Clock.systemDefaultZone());
         StudySessionDataAccessInterface sessionDao = new InMemoryStudySessionDataAccessObject();
 
+        AtomicBoolean calendarSessionActive = new AtomicBoolean(true);
         ContentBuilder builder = new ContentBuilder(content, goalDao, sessionDao)
                 .addStudyGoalView()
                 .addStudyHistoryView()
                 .addFocusSessionView()
-                .addCalendarView(userId.toString(), calendarDao);
+                .addCalendarView(userId.toString(), calendarDao, calendarDao,
+                        () -> calendarSessionActive.get() && userId.equals(userSession.getCurrentUserId()));
 
         model.setState(builder.getNavItems().get(0).viewName());
         model.notifyViewChanged();
@@ -83,6 +84,7 @@ public class Main extends Application {
         AppFrame frame = new AppFrame(content, model, builder.getNavItems());
         frame.addLogoutListener(e -> {
             if (AppFrame.LOGOUT_CLICKED.equals(e.getPropertyName())) {
+                calendarSessionActive.set(false);
                 new LogoutInteractor(this::showAuth, userSession, userDao::signOut).execute();
             }
         });

@@ -17,13 +17,44 @@ public final class CalendarInteractor implements CalendarInputBoundary {
     private final ZoneId zone;
     private final CalendarEventDataAccessInterface dataAccess;
     private final CalendarOutputBoundary output;
+    private final CalendarConnectionAccess connection;
 
     public CalendarInteractor(String userId, ZoneId zone, CalendarEventDataAccessInterface dataAccess,
                               CalendarOutputBoundary output) {
+        this(userId, zone, dataAccess, output, null);
+    }
+
+    public CalendarInteractor(String userId, ZoneId zone, CalendarEventDataAccessInterface dataAccess,
+                              CalendarOutputBoundary output, CalendarConnectionAccess connection) {
+        this.connection = connection;
         this.userId = userId;
         this.zone = zone;
         this.dataAccess = dataAccess;
         this.output = output;
+    }
+
+    @Override
+    public void checkConnection() {
+        execute(() -> {
+            boolean connected = connection != null && connection.isConnected(userId);
+            present(connected ? CONNECTED : DISCONNECTED, "");
+        });
+    }
+
+    @Override
+    public void connect() {
+        execute(() -> {
+            connection.connect(userId);
+            present(CONNECTED, "Google Calendar connected.");
+        });
+    }
+
+    @Override
+    public void disconnect() {
+        execute(() -> {
+            connection.disconnect(userId);
+            present(DISCONNECTED, "Google Calendar disconnected on this device.");
+        });
     }
 
     @Override
@@ -115,7 +146,10 @@ public final class CalendarInteractor implements CalendarInputBoundary {
         try {
             operation.run();
         }
-        catch (IllegalArgumentException | java.time.DateTimeException | CalendarAccessException exception) {
+        catch (CalendarAccessException exception) {
+            present(exception.requiresReconnect() ? DISCONNECTED : ERROR, exception.getMessage());
+        }
+        catch (IllegalArgumentException | java.time.DateTimeException exception) {
             present(ERROR, exception.getMessage());
         }
     }
