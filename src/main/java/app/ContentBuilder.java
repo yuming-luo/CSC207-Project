@@ -1,6 +1,12 @@
 package app;
 
 import api.WeatherData;
+import interface_adapter.friends.FriendsController;
+import interface_adapter.friends.FriendsPresenter;
+import interface_adapter.friends.FriendsViewModel;
+import use_case.friends.FriendsDataAccessInterface;
+import use_case.friends.FriendsInteractor;
+import view.FriendsView;
 import interface_adapter.delete_study_goal.DeleteStudyGoalController;
 import interface_adapter.delete_study_goal.DeleteStudyGoalPresenter;
 import interface_adapter.set_study_goal.SetStudyGoalController;
@@ -213,6 +219,28 @@ public class ContentBuilder {
 
         register("Calendar", CalendarViewModel.VIEW_NAME, viewport);
 
+        return this;
+    }
+
+    public ContentBuilder addFriendsView(String username, FriendsDataAccessInterface dataAccess,
+                                         BooleanSupplier sessionActive) {
+        FriendsViewModel viewModel = new FriendsViewModel();
+        FriendsPresenter presenter = new FriendsPresenter(viewModel);
+        FriendsController controller = new FriendsController(new FriendsInteractor(username, dataAccess, presenter));
+        SwingNode node = new SwingNode();
+        StackPane viewport = new StackPane(node);
+        viewport.setMinSize(0, 0);
+        Rectangle clip = new Rectangle();
+        clip.widthProperty().bind(viewport.widthProperty());
+        clip.heightProperty().bind(viewport.heightProperty());
+        viewport.setClip(clip);
+        SwingUtilities.invokeLater(() -> {
+            JScrollPane scroll = new JScrollPane(new FriendsView(controller, viewModel, sessionActive));
+            scroll.setBorder(BorderFactory.createEmptyBorder());
+            scroll.setMinimumSize(new Dimension(0, 0));
+            node.setContent(scroll);
+        });
+        register("Friends", FriendsViewModel.VIEW_NAME, viewport);
         return this;
     }
 

@@ -6,6 +6,9 @@ import okhttp3.OkHttpClient;
 import java.time.Clock;
 import java.util.UUID;
 import data_access.SupabaseStudySessionDataAccessObject;
+import java.util.Locale;
+import data_access.SupabaseFriendsDataAccessObject;
+import data_access.InMemoryStudySessionDataAccessObject;
 import data_access.SupabaseUserDataAccessObject;
 import interface_adapter.ViewManagerModel;
 import javafx.application.Application;
@@ -55,14 +58,15 @@ public class Main extends Application {
         auth.getLoginViewModel().addPropertyChangeListener(event -> {
             if ("state".equals(event.getPropertyName())
                     && auth.getLoginViewModel().getState().isLoggedIn()) {
-                Platform.runLater(this::showApp);
+                String username = auth.getLoginViewModel().getState().getUsername().trim().toLowerCase(Locale.ROOT);
+                UUID userId = userSession.getCurrentUserId();
+                Platform.runLater(() -> showApp(userId, username));
             }
         });
     }
 
-    private void showApp() {
-        UUID userId = userSession.getCurrentUserId();
-        if (userId == null) {
+    private void showApp(UUID userId, String username) {
+        if (userId == null || !userId.equals(userSession.getCurrentUserId())) {
             return;
         }
         ContentPane content = new ContentPane();
@@ -75,12 +79,18 @@ public class Main extends Application {
         SupabaseStudyDataAccessObject goalDao = new SupabaseStudyDataAccessObject(studyClient, Clock.systemDefaultZone());
         StudySessionDataAccessInterface sessionDao = new SupabaseStudySessionDataAccessObject(studyClient, userId);
         AtomicBoolean calendarSessionActive = new AtomicBoolean(true);
+        StudySessionDataAccessInterface sessionDao = new InMemoryStudySessionDataAccessObject();
+
+        SupabaseFriendsDataAccessObject friendsDao = new SupabaseFriendsDataAccessObject(studyClient, username);
+        AtomicBoolean sessionActive = new AtomicBoolean(true);
         ContentBuilder builder = new ContentBuilder(content, goalDao, sessionDao)
                 .addFocusSessionView()
                 .addStudyGoalView()
                 .addStudyHistoryView()
                 .addCalendarView(userId.toString(), calendarDao, calendarDao,
-                        () -> calendarSessionActive.get() && userId.equals(userSession.getCurrentUserId()));
+                        () -> sessionActive.get() && userId.equals(userSession.getCurrentUserId()))
+                .addFriendsView(username, friendsDao,
+                        () -> sessionActive.get() && userId.equals(userSession.getCurrentUserId()));
 
         model.setState(builder.getNavItems().get(0).viewName());
         model.notifyViewChanged();
@@ -88,7 +98,7 @@ public class Main extends Application {
         AppFrame frame = new AppFrame(content, model, builder.getNavItems());
         frame.addLogoutListener(e -> {
             if (AppFrame.LOGOUT_CLICKED.equals(e.getPropertyName())) {
-                calendarSessionActive.set(false);
+                sessionActive.set(false);
                 new LogoutInteractor(this::showAuth, userSession, userDao::signOut).execute();
             }
         });

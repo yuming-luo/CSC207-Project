@@ -1,6 +1,7 @@
 package data_access;
 
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
@@ -37,6 +38,11 @@ public class InMemoryUserDataAccessObject
                 username -> UUID.randomUUID()
         );
     }
+    /** Returns the local account names for in-memory Friends tests. */
+    public List<String> getUsernames() {
+        return List.copyOf(users.keySet());
+    }
+
     public User get(String username) {
         return users.get(username);
     }
