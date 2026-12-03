@@ -1,9 +1,12 @@
 package view;
 
 import java.io.File;
+import java.util.concurrent.CompletableFuture;
 
 import entity.Weather;
 import interface_adapter.weather_environment.*;
+import javafx.animation.KeyFrame;
+import javafx.animation.Timeline;
 import javafx.application.Platform;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
@@ -12,6 +15,7 @@ import javafx.scene.control.Label;
 import javafx.scene.control.TextField;
 import javafx.scene.image.Image;
 import javafx.scene.layout.*;
+import javafx.util.Duration;
 
 public class WeatherView extends StackPane implements WeatherViewModelListener{
     private final WeatherViewModel weatherViewModel;
@@ -25,32 +29,46 @@ public class WeatherView extends StackPane implements WeatherViewModelListener{
 
     private String weatherImage = "default.jpg";
 
+    private String selectedCity = null;
+
+    private final double REFRESH_TIME = 10;
+
+    // timer that performs refreshWeather every REFRESH_TIME mins
+    private final Timeline refreshTimeline = new Timeline(
+            new KeyFrame(Duration.minutes(REFRESH_TIME), event -> refreshWeather()));
+
     public WeatherView(WeatherViewModel weatherViewModel) {
         this.weatherViewModel = weatherViewModel;
         this.weatherViewModel.addListener(this);
+
+        refreshTimeline.setCycleCount(Timeline.INDEFINITE); // start timer
 
         this.setPrefSize(400, 400);
         setBackgroundImage(weatherImage);
 
         // Foreground components
-        final Label title = new Label("Set Weather");
-
-        cityInputField.setPrefColumnCount(15);
+        cityInputField.setPrefColumnCount(10);
         cityInputField.setPromptText("City");
+        cityInputField.setStyle("-fx-font-size: 12px;");
+        select.setStyle("-fx-font-size: 12px;");
 
-        final HBox cityRow = new HBox(8, new Label("City"), cityInputField);
+        cityErrorField.setStyle("-fx-text-fill: #ff6b6b; -fx-font-size: 11px;");
+        cityErrorField.setWrapText(true);
+        cityErrorField.setMaxWidth(200);
+        cityErrorField.managedProperty().bind(cityErrorField.textProperty().isNotEmpty());
+        cityErrorField.visibleProperty().bind(cityErrorField.textProperty().isNotEmpty());
+
+        final HBox cityRow = new HBox(6, cityInputField, select);
         cityRow.setAlignment(Pos.CENTER_RIGHT);
 
-        cityErrorField.setStyle("-fx-text-fill: #ff6b6b;");
-
-        final VBox controls = new VBox(8, title, cityRow, cityErrorField, select);
+        final VBox controls = new VBox(4, cityRow, cityErrorField);
         controls.setAlignment(Pos.BOTTOM_RIGHT);
-        controls.setPadding(new Insets(12));
+        controls.setPadding(new Insets(6));
         controls.setMaxSize(Region.USE_PREF_SIZE, Region.USE_PREF_SIZE);
-        controls.setStyle("-fx-background-color: rgba(255,255,255,0.6); -fx-background-radius: 12;");
+        controls.setStyle("-fx-background-color: rgba(255,255,255,0.6); -fx-background-radius: 10;");
 
         StackPane.setAlignment(controls, Pos.BOTTOM_RIGHT);
-        StackPane.setMargin(controls, new Insets(16));
+        StackPane.setMargin(controls, new Insets(10));
 
         cityInputField.textProperty().addListener((obs, oldText, newText) -> {
             final WeatherState currentState = weatherViewModel.getState();
@@ -61,15 +79,8 @@ public class WeatherView extends StackPane implements WeatherViewModelListener{
         // Execute Controller on button click and set background
         select.setOnAction( evt -> {
                         if (evt.getSource().equals(select)) {
-                            final WeatherState currentState = weatherViewModel.getState();
-
-                            weatherController.execute(currentState.getCity());
-                            Weather weather = currentState.getWeather();
-                            if (weather != null) {
-                                weatherImage = weather.getImage();
-                                System.out.println(weatherImage);
-                                setBackgroundImage(weatherImage);
-                            }
+                            refreshWeather();
+                            refreshTimeline.playFromStart(); // reset 10-min countdown
                         }
                 }
         );
@@ -100,5 +111,18 @@ public class WeatherView extends StackPane implements WeatherViewModelListener{
 
     public void setWeatherController(WeatherController weatherController) {
         this.weatherController = weatherController;
+    }
+
+    /** change image to match weather in current state */
+    private void refreshWeather() {
+        final WeatherState currentState = weatherViewModel.getState();
+
+        weatherController.execute(currentState.getCity());
+        Weather weather = currentState.getWeather();
+        if (weather != null) {
+            weatherImage = weather.getImage();
+            System.out.println(weatherImage);
+            setBackgroundImage(weatherImage);
+        }
     }
 }

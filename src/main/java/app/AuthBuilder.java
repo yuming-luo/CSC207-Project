@@ -11,26 +11,33 @@ import interface_adapter.signup.SignupViewModel;
 import javafx.scene.Node;
 import use_case.login.LoginInputBoundary;
 import use_case.login.LoginInteractor;
-import use_case.login.LoginOutputBoundary;
 import use_case.login.LoginUserDataAccessInterface;
+import use_case.login.LoginOutputBoundary;
 import use_case.signup.SignupInputBoundary;
 import use_case.signup.SignupInteractor;
 import use_case.signup.SignupOutputBoundary;
 import use_case.signup.SignupUserDataAccessInterface;
+import use_case.session.UserSession;
 import view.LoginView;
 import view.SignupView;
 import view.ViewManager;
 
 public class AuthBuilder {
-    private final LoginUserDataAccessInterface userDao;
+    private final LoginUserDataAccessInterface loginDao;
+    private final SignupUserDataAccessInterface signupDao;
+    private final UserSession userSession;
 
     private final ViewManagerModel viewManagerModel = new ViewManagerModel();
     private final LoginViewModel loginViewModel = new LoginViewModel();
     private final SignupViewModel signupViewModel = new SignupViewModel();
+
     private final UserFactory userFactory = new UserFactory();
 
-    public AuthBuilder(LoginUserDataAccessInterface userDao) {
-        this.userDao = userDao;
+    public AuthBuilder(LoginUserDataAccessInterface loginDao, SignupUserDataAccessInterface signupDao,
+                       UserSession userSession) {
+        this.loginDao = loginDao;
+        this.signupDao = signupDao;
+        this.userSession = userSession;
     }
 
     public LoginViewModel getLoginViewModel() {
@@ -43,12 +50,12 @@ public class AuthBuilder {
 
         // Login Initializer
         LoginOutputBoundary loginPresenter = new LoginPresenter(loginViewModel);
-        LoginInputBoundary loginInteractor = new LoginInteractor(userDao, loginPresenter);
+        LoginInputBoundary loginInteractor = new LoginInteractor(loginDao, loginPresenter, userSession);
         LoginController loginController = new LoginController(loginInteractor);
 
         // Signup Initializer
         SignupOutputBoundary signupPresenter = new SignupPresenter(signupViewModel);
-        SignupInputBoundary signupInteractor = new SignupInteractor((SignupUserDataAccessInterface) userDao, signupPresenter, userFactory);
+        SignupInputBoundary signupInteractor = new SignupInteractor(signupDao, signupPresenter, userFactory);
         SignupController signupController = new SignupController(signupInteractor);
 
         LoginView loginView = new LoginView(loginViewModel);
@@ -63,6 +70,14 @@ public class AuthBuilder {
         signupView.setSignupController(signupController);
         signupView.addNavigationListener(e -> {
             if (SignupView.LOGIN_CLICKED.equals(e.getPropertyName())) {
+                showView(LoginViewModel.VIEW_NAME);
+            }
+        });
+
+        signupViewModel.addPropertyChangeListener(event -> {
+            if ("state".equals(event.getPropertyName())
+                    && "".equals(signupViewModel.getState().getError())) {
+
                 showView(LoginViewModel.VIEW_NAME);
             }
         });

@@ -1,5 +1,7 @@
 package interface_adapter.study_streak;
 
+import java.util.Set;
+
 /**
  * Stores study streak information for the GUI.
  */
@@ -7,6 +9,7 @@ public class StudyStreakState {
 
     private final int currentStreak;
     private final int longestStreak;
+    private final Set<Integer> unlockedAchievements;
 
     /**
      * Creates a state containing the calculated streak values.
@@ -15,6 +18,10 @@ public class StudyStreakState {
      * @param longestStreak the highest streak achieved
      */
     public StudyStreakState(int currentStreak, int longestStreak) {
+        this(currentStreak, longestStreak, Set.of());
+    }
+
+    public StudyStreakState(int currentStreak, int longestStreak, Set<Integer> unlockedAchievements) {
         if (currentStreak < 0 || longestStreak < 0) {
             throw new IllegalArgumentException(
                     "Streak counts cannot be negative");
@@ -27,6 +34,7 @@ public class StudyStreakState {
 
         this.currentStreak = currentStreak;
         this.longestStreak = longestStreak;
+        this.unlockedAchievements = Set.copyOf(unlockedAchievements);
     }
 
     public int getCurrentStreak() {
@@ -49,6 +57,6 @@ public class StudyStreakState {
                     "Required days must be positive");
         }
 
-        return longestStreak >= requiredDays;
+        return longestStreak >= requiredDays || unlockedAchievements.contains(requiredDays);
     }
 }

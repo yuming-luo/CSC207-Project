@@ -1,24 +1,14 @@
 package use_case.change_password;
 
-/**
- * The input data for the Change Password Use Case.
- */
+/** Input for changing the current user's password. */
 public class ChangePasswordInputData {
-
     private final String password;
-    private final String username;
 
-    public ChangePasswordInputData(String password, String username) {
+    public ChangePasswordInputData(String password) {
         this.password = password;
-        this.username = username;
     }
 
-    String getPassword() {
+    public String getPassword() {
         return password;
     }
-
-    String getUsername() {
-        return username;
-    }
-
 }

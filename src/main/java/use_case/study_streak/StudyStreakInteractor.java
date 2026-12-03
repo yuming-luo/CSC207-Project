@@ -23,7 +23,11 @@ public class StudyStreakInteractor implements StudyStreakInputBoundary {
     private final StudyStreakCalculator streakCalculator;
     private final StudyStreakOutputBoundary outputBoundary;
 
-    private final DailyGoalTargetHistoryDataAccessInterface targetHistoryDao;
+    private static final Set<Integer> MILESTONES = Set.of(3, 7, 30, 180, 365);
+
+    private final StudyTargetHistoryReader targetHistoryDao;
+    private final boolean sessionDataTrustworthy;
+    private final StudyAchievementDataAccessInterface achievementDao;
 
     /**
      * Existing constructor retained for compatibility with tests.
@@ -48,7 +52,33 @@ public class StudyStreakInteractor implements StudyStreakInputBoundary {
             StudyGoalMinutesCalculator minutesCalculator,
             StudyStreakCalculator streakCalculator,
             StudyStreakOutputBoundary outputBoundary,
-            DailyGoalTargetHistoryDataAccessInterface targetHistoryDao) {
+            StudyTargetHistoryReader targetHistoryDao) {
+        this(streakDataAccess, goalDataAccess, minutesCalculator, streakCalculator,
+                outputBoundary, targetHistoryDao, null);
+    }
+
+    public StudyStreakInteractor(
+            StudyStreakDataAccessInterface streakDataAccess,
+            SetStudyGoalDataAccessInterface goalDataAccess,
+            StudyGoalMinutesCalculator minutesCalculator,
+            StudyStreakCalculator streakCalculator,
+            StudyStreakOutputBoundary outputBoundary,
+            StudyTargetHistoryReader targetHistoryDao,
+            StudyAchievementDataAccessInterface achievementDao) {
+        this(streakDataAccess, goalDataAccess, minutesCalculator, streakCalculator,
+                outputBoundary, targetHistoryDao, achievementDao, true);
+    }
+
+    /** Disables accrual when the session store cannot provide authoritative study minutes. */
+    public StudyStreakInteractor(
+            StudyStreakDataAccessInterface streakDataAccess,
+            SetStudyGoalDataAccessInterface goalDataAccess,
+            StudyGoalMinutesCalculator minutesCalculator,
+            StudyStreakCalculator streakCalculator,
+            StudyStreakOutputBoundary outputBoundary,
+            StudyTargetHistoryReader targetHistoryDao,
+            StudyAchievementDataAccessInterface achievementDao,
+            boolean sessionDataTrustworthy) {
 
         if (streakDataAccess == null || goalDataAccess == null
                 || minutesCalculator == null || streakCalculator == null
@@ -63,6 +93,8 @@ public class StudyStreakInteractor implements StudyStreakInputBoundary {
         this.streakCalculator = streakCalculator;
         this.outputBoundary = outputBoundary;
         this.targetHistoryDao = targetHistoryDao;
+        this.achievementDao = achievementDao;
+        this.sessionDataTrustworthy = sessionDataTrustworthy;
     }
 
     @Override
@@ -73,10 +105,12 @@ public class StudyStreakInteractor implements StudyStreakInputBoundary {
         }
 
         // Finalize completed days before calculating streaks.
-        finalizePastDays(referenceDate);
+        if (sessionDataTrustworthy) {
+            finalizePastDays(referenceDate);
+        }
 
         // Retrieve the currently saved daily goal.
-        StudyGoal dailyGoal = goalDataAccess.getGoal(GoalType.DAILY);
+        StudyGoal dailyGoal = sessionDataTrustworthy ? goalDataAccess.getGoal(GoalType.DAILY) : null;
 
         boolean todayGoalMet = false;
 
@@ -94,10 +128,23 @@ public class StudyStreakInteractor implements StudyStreakInputBoundary {
                 referenceDate,
                 todayGoalMet);
 
+        Set<Integer> unlocked = new HashSet<>();
+        for (int milestone : MILESTONES) {
+            if (streak.getLongestStreak() >= milestone) {
+                unlocked.add(milestone);
+            }
+        }
+        if (achievementDao != null) {
+            if (sessionDataTrustworthy && !unlocked.isEmpty()) {
+                achievementDao.recordAchievements(unlocked);
+            }
+            unlocked.addAll(achievementDao.getUnlockedAchievements());
+        }
+
         // Send the calculated values to the Presenter.
         StudyStreakOutputData outputData = new StudyStreakOutputData(
                 streak.getCurrentStreak(),
-                streak.getLongestStreak());
+                streak.getLongestStreak(), unlocked);
 
         outputBoundary.presentStreak(outputData);
     }

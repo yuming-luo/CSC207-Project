@@ -1,27 +1,25 @@
+
 package view;
 
-import java.awt.BorderLayout;
-import java.awt.FlowLayout;
 import java.beans.PropertyChangeEvent;
 import java.beans.PropertyChangeListener;
-
-import javax.swing.JButton;
-import javax.swing.JLabel;
-import javax.swing.JPanel;
-import javax.swing.SwingConstants;
-import javax.swing.JPasswordField;
-import javax.swing.JOptionPane;
 
 import interface_adapter.login.LoginState;
 import interface_adapter.login.LoginViewModel;
 import interface_adapter.logout.LogoutController;
-
 import interface_adapter.logged_in.ChangePasswordController;
 import interface_adapter.logged_in.LoggedInState;
 import interface_adapter.logged_in.LoggedInViewModel;
 import interface_adapter.logged_in.LoggedInViewModelListener;
 
-public class LoggedInView extends JPanel
+import javafx.geometry.Pos;
+import javafx.scene.control.Alert;
+import javafx.scene.control.Button;
+import javafx.scene.control.Label;
+import javafx.scene.control.PasswordField;
+import javafx.scene.layout.VBox;
+
+public class LoggedInView extends VBox
         implements PropertyChangeListener,
         LoggedInViewModelListener {
 
@@ -30,11 +28,8 @@ public class LoggedInView extends JPanel
     private final LoginViewModel loginViewModel;
     private final LoggedInViewModel loggedInViewModel;
 
-    private final JLabel welcomeLabel =
-            new JLabel("", SwingConstants.CENTER);
-
-    private final JPasswordField passwordField =
-            new JPasswordField(15);
+    private final Label welcomeLabel = new Label();
+    private final PasswordField passwordField = new PasswordField();
 
     public LoggedInView(
             LoginViewModel loginViewModel,
@@ -45,49 +40,35 @@ public class LoggedInView extends JPanel
         this.loginViewModel = loginViewModel;
         this.loggedInViewModel = loggedInViewModel;
 
-        setLayout(new BorderLayout());
+        setSpacing(15);
+        setAlignment(Pos.CENTER);
 
-        // Display the current username
-        add(welcomeLabel, BorderLayout.CENTER);
+        passwordField.setPromptText("New Password");
+        passwordField.setMaxWidth(250);
 
-        // Change password
-        JButton changePasswordButton =
-                new JButton("Change Password");
+        Button changePasswordButton =
+                new Button("Change Password");
 
-        changePasswordButton.addActionListener(e -> {
+        changePasswordButton.setOnAction(e -> {
 
             if (!loginViewModel.getState().isLoggedIn()) {
                 return;
             }
 
-            String password =
-                    new String(passwordField.getPassword());
-
-            String username =
-                    loginViewModel.getState().getUsername();
-
-            changePasswordController.execute(password, username);
+            changePasswordController.execute(passwordField.getText());
         });
 
-        JPanel passwordPanel = new JPanel(new FlowLayout());
+        Button logoutButton = new Button("Log Out");
 
-        passwordPanel.add(new JLabel("New Password:"));
-        passwordPanel.add(passwordField);
-
-        add(passwordPanel, BorderLayout.NORTH);
-
-        // Create logout button
-        JButton logoutButton = new JButton("Log Out");
-
-        logoutButton.addActionListener(e ->
+        logoutButton.setOnAction(e ->
                 logoutController.execute());
 
-        JPanel buttonPanel = new JPanel(new FlowLayout());
-
-        buttonPanel.add(changePasswordButton);
-        buttonPanel.add(logoutButton);
-
-        add(buttonPanel, BorderLayout.SOUTH);
+        getChildren().addAll(
+                welcomeLabel,
+                passwordField,
+                changePasswordButton,
+                logoutButton
+        );
 
         loginViewModel.addPropertyChangeListener(this);
         loggedInViewModel.addListener(this);
@@ -98,7 +79,6 @@ public class LoggedInView extends JPanel
     private void updateView() {
 
         LoginState state = loginViewModel.getState();
-
         LoggedInState loggedInState = new LoggedInState();
 
         if (state.isLoggedIn()) {
@@ -120,15 +100,15 @@ public class LoggedInView extends JPanel
     @Override
     public void stateChanged() {
 
-        LoggedInState state = loggedInViewModel.getState();
-
-        passwordField.setText("");
+        passwordField.clear();
 
         if (loginViewModel.getState().isLoggedIn()) {
             welcomeLabel.setText(
-                    "Welcome, " + state.getUsername() + "!");
-        }
-        else {
+                    "Welcome, "
+                            + loggedInViewModel.getState().getUsername()
+                            + "!"
+            );
+        } else {
             welcomeLabel.setText("");
         }
     }
@@ -136,20 +116,22 @@ public class LoggedInView extends JPanel
     @Override
     public void passwordChanged() {
 
-        LoggedInState state = loggedInViewModel.getState();
+        String error =
+                loggedInViewModel.getState().getPasswordError();
 
-        if (state.getPasswordError() == null) {
+        if (error == null) {
 
-            JOptionPane.showMessageDialog(
-                    this,
-                    "Password changed successfully!");
+            Alert alert = new Alert(Alert.AlertType.INFORMATION);
+            alert.setContentText("Password changed successfully!");
+            alert.show();
 
-            passwordField.setText("");
-        }
-        else {
-            JOptionPane.showMessageDialog(
-                    this,
-                    state.getPasswordError());
+            passwordField.clear();
+
+        } else {
+
+            Alert alert = new Alert(Alert.AlertType.ERROR);
+            alert.setContentText(error);
+            alert.show();
         }
     }
 

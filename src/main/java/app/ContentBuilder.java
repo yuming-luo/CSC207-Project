@@ -1,42 +1,53 @@
 package app;
 
-import interface_adapter.delete_study_goal.DeleteStudyGoalController;
-import interface_adapter.delete_study_goal.DeleteStudyGoalPresenter;
+import api.WeatherData;
 import interface_adapter.friends.FriendsController;
 import interface_adapter.friends.FriendsPresenter;
 import interface_adapter.friends.FriendsViewModel;
+import use_case.friends.FriendsDataAccessInterface;
+import use_case.friends.FriendsInteractor;
+import view.FriendsView;
+import interface_adapter.delete_study_goal.DeleteStudyGoalController;
+import interface_adapter.delete_study_goal.DeleteStudyGoalPresenter;
 import interface_adapter.set_study_goal.SetStudyGoalController;
 import interface_adapter.set_study_goal.SetStudyGoalPresenter;
 import interface_adapter.set_study_goal.SetStudyGoalViewModel;
 import interface_adapter.view_study_history.ViewStudyHistoryController;
 import interface_adapter.view_study_history.ViewStudyHistoryPresenter;
 import interface_adapter.view_study_history.ViewStudyHistoryViewModel;
+import interface_adapter.weather_environment.WeatherController;
+import interface_adapter.weather_environment.WeatherPresenter;
+import interface_adapter.weather_environment.WeatherViewModel;
 import javafx.embed.swing.SwingNode;
 import javafx.scene.Node;
-import use_case.delete_study_goal.DeleteStudyGoalDataAccessInterface;
 import use_case.delete_study_goal.DeleteStudyGoalInteractor;
-import use_case.set_study_goal.SetStudyGoalDataAccessInterface;
 import use_case.set_study_goal.SetStudyGoalInteractor;
 import use_case.set_study_goal.SetStudyGoalOutputBoundary;
 import use_case.view_study_history.*;
-import use_case.friends.FriendsDataAccessInterface;
-import use_case.friends.FriendsInteractor;
-import view.FriendsView;
-import view.NavItem;
-import view.SetStudyGoalView;
-import view.ViewStudyHistoryPanel;
+import use_case.weather_environment.WeatherDataInterface;
+import use_case.weather_environment.WeatherInputBoundary;
+import use_case.weather_environment.WeatherInteractor;
+import use_case.weather_environment.WeatherOutputBoundary;
+import view.*;
 
-import data_access.InMemoryDailyGoalTargetHistoryDataAccessObject;
-import use_case.study_streak.DailyGoalTargetHistoryDataAccessInterface;
+import interface_adapter.google_calendar.CalendarController;
+import interface_adapter.google_calendar.CalendarPresenter;
+import interface_adapter.google_calendar.CalendarViewModel;
+import use_case.google_calendar.CalendarEventDataAccessInterface;
+import use_case.google_calendar.CalendarInteractor;
+import use_case.google_calendar.CalendarConnectionAccess;
+import java.util.function.BooleanSupplier;
+import view.CalendarView;
+import java.time.ZoneId;
 
-import data_access.InMemoryStudyStreakDataAccessObject;
+import data_access.SupabaseStudyDataAccessObject;
+
 
 import interface_adapter.study_streak.StudyStreakController;
 import interface_adapter.study_streak.StudyStreakPresenter;
 import interface_adapter.study_streak.StudyStreakViewModel;
 
 import use_case.study_streak.StudyStreakCalculator;
-import use_case.study_streak.StudyStreakDataAccessInterface;
 import use_case.study_streak.StudyStreakInteractor;
 
 import interface_adapter.study_goal_progress.StudyGoalProgressController;
@@ -48,23 +59,35 @@ import use_case.study_goal_progress.StudyGoalProgressInteractor;
 
 import javax.swing.*;
 import java.awt.*;
-import java.time.LocalDateTime;
 import java.util.ArrayList;
 
 import javafx.geometry.Pos;
 import javafx.scene.layout.StackPane;
+import javafx.scene.shape.Rectangle;
+
+import interface_adapter.focus_session.FocusSessionController;
+import interface_adapter.focus_session.FocusSessionPresenter;
+import interface_adapter.focus_session.FocusSessionViewModel;
+import use_case.focus_session.FocusSessionInteractor;
+import use_case.focus_session.FocusSessionDataAccessInterface;
+
+import java.util.HashMap;
+import java.util.Map;
 
 public class ContentBuilder {
-    private final SetStudyGoalDataAccessInterface studyGoalDao;
+    private final SupabaseStudyDataAccessObject studyGoalDao;
     private final StudySessionDataAccessInterface studySessionDao;
 
 
     private final ContentPane content;
     private final ArrayList<NavItem> navItems = new ArrayList<>();
+    private final Map<String, Integer> focusSessionTimes = new HashMap<>();
 
-    public ContentBuilder(ContentPane content,
-                      SetStudyGoalDataAccessInterface studyGoalDao,
-                      StudySessionDataAccessInterface sessionDao) {
+
+    public ContentBuilder(
+            ContentPane content,
+            SupabaseStudyDataAccessObject studyGoalDao,
+            StudySessionDataAccessInterface sessionDao) {
         this.content = content;
         this.studyGoalDao = studyGoalDao;
         this.studySessionDao = sessionDao;
@@ -86,28 +109,31 @@ public class ContentBuilder {
     }
 
     public ContentBuilder addStudyGoalView() {
-        // Shared history of DAILY goal target changes.
-        DailyGoalTargetHistoryDataAccessInterface targetHistoryDao =
-                new InMemoryDailyGoalTargetHistoryDataAccessObject();
+        SwingNode node = new SwingNode();
+        SwingUtilities.invokeLater(() -> node.setContent(buildStudyGoalView()));
+        StackPane.setAlignment(node, Pos.TOP_LEFT);
+        register("Study Goal", SetStudyGoalViewModel.VIEW_NAME, node);
+        return this;
+    }
+
+    private SetStudyGoalView buildStudyGoalView() {
         SetStudyGoalViewModel studyGoalViewModel = new SetStudyGoalViewModel();
         SetStudyGoalOutputBoundary presenter = new SetStudyGoalPresenter(studyGoalViewModel);
         SetStudyGoalInteractor interactor =
                 new SetStudyGoalInteractor(
                         studyGoalDao,
-                        presenter,
-                        targetHistoryDao);
+                        presenter);
         SetStudyGoalController controller = new SetStudyGoalController(interactor);
 
         // Delete Study Goal components.
         DeleteStudyGoalPresenter deletePresenter = new DeleteStudyGoalPresenter(studyGoalViewModel);
         DeleteStudyGoalInteractor deleteInteractor =
                 new DeleteStudyGoalInteractor(
-                        (DeleteStudyGoalDataAccessInterface) studyGoalDao,
-                        deletePresenter,
-                        targetHistoryDao);
+                        studyGoalDao,
+                        deletePresenter);
         DeleteStudyGoalController deleteController = new DeleteStudyGoalController(deleteInteractor);
 
-        SetStudyGoalView view = new SetStudyGoalView(controller, deleteController, studyGoalViewModel);
+        SetStudyGoalView view = new SetStudyGoalView(controller, deleteController, studyGoalViewModel, true);
 
         // Study Goal Progress components.
         StudyGoalProgressViewModel progressViewModel =
@@ -133,9 +159,6 @@ public class ContentBuilder {
         view.bindProgressController(progressController);
 
         // Study Streak components.
-        StudyStreakDataAccessInterface streakDao =
-                new InMemoryStudyStreakDataAccessObject();
-
         StudyStreakViewModel streakViewModel =
                 new StudyStreakViewModel();
 
@@ -148,12 +171,14 @@ public class ContentBuilder {
 
         StudyStreakInteractor streakInteractor =
                 new StudyStreakInteractor(
-                        streakDao,
+                        studyGoalDao,
                         studyGoalDao,
                         minutesCalculator,
                         streakCalculator,
                         streakPresenter,
-                        targetHistoryDao);
+                        studyGoalDao,
+                        studyGoalDao,
+                        false);
 
         StudyStreakController streakController =
                 new StudyStreakController(streakInteractor);
@@ -162,14 +187,37 @@ public class ContentBuilder {
         view.bindStreakViewModel(streakViewModel);
         view.bindStreakController(streakController);
 
-        Node studyGoalNode = wrapSwing(view);
+        return view;
+    }
 
-// Position the Study Goal content at the top-left.
-        StackPane.setAlignment(studyGoalNode, Pos.TOP_LEFT);
+    public ContentBuilder addCalendarView(
+            String userId,
+            CalendarEventDataAccessInterface calendarDao,
+            CalendarConnectionAccess connection, BooleanSupplier sessionActive) {
 
-        register("Study Goal",
-                studyGoalViewModel.VIEW_NAME,
-                studyGoalNode);
+        ZoneId zone = ZoneId.systemDefault();
+        CalendarViewModel viewModel = new CalendarViewModel();
+        CalendarPresenter presenter = new CalendarPresenter(viewModel);
+
+        CalendarController controller = new CalendarController(
+                new CalendarInteractor(userId, zone, calendarDao, presenter, connection));
+
+        SwingNode node = new SwingNode();
+        StackPane viewport = new StackPane(node);
+        viewport.setMinSize(0, 0);
+        Rectangle clip = new Rectangle();
+        clip.widthProperty().bind(viewport.widthProperty());
+        clip.heightProperty().bind(viewport.heightProperty());
+        viewport.setClip(clip);
+
+        SwingUtilities.invokeLater(() -> {
+            JScrollPane scroll = new JScrollPane(new CalendarView(controller, viewModel, zone, sessionActive));
+            scroll.setBorder(BorderFactory.createEmptyBorder());
+            scroll.setMinimumSize(new Dimension(0, 0));
+            node.setContent(scroll);
+        });
+
+        register("Calendar", CalendarViewModel.VIEW_NAME, viewport);
 
         return this;
     }
@@ -179,21 +227,19 @@ public class ContentBuilder {
         FriendsPresenter presenter = new FriendsPresenter(viewModel);
         FriendsController controller = new FriendsController(new FriendsInteractor(username, dataAccess, presenter));
         SwingNode node = new SwingNode();
-        SwingUtilities.invokeLater(() -> node.setContent(new FriendsView(controller, viewModel)));
+        SwingUtilities.invokeLater(() -> {
+            JPanel panel = new JPanel(new BorderLayout());
+            JLabel notice = new JLabel("Local preview. Sign in with both accounts to test Friends.");
+            notice.setBorder(BorderFactory.createEmptyBorder(8, 12, 0, 12));
+            panel.add(notice, BorderLayout.NORTH);
+            panel.add(new FriendsView(controller, viewModel), BorderLayout.CENTER);
+            node.setContent(panel);
+        });
         register("Friends", FriendsViewModel.VIEW_NAME, node);
         return this;
     }
 
     public ContentBuilder addStudyHistoryView() {
-        // Add a sample session to test the DAO
-        StudyHistoryEntry testSession = new StudyHistoryEntry(
-                LocalDateTime.now(),
-                50,
-                "Coffee"
-        );
-
-        studySessionDao.addSession(testSession);
-
         ViewStudyHistoryViewModel studyHistoryViewModel = new ViewStudyHistoryViewModel();
         ViewStudyHistoryOutputBoundary presenter = new ViewStudyHistoryPresenter(studyHistoryViewModel);
         ViewStudyHistoryInputBoundary interactor = new ViewStudyHistoryInteractor(studySessionDao, presenter);
@@ -203,5 +249,49 @@ public class ContentBuilder {
 
         register("Study History", studyHistoryViewModel.VIEW_NAME, wrapSwing(view));
         return this;
+    }
+
+    public ContentBuilder addFocusSessionView() {
+
+        FocusSessionViewModel viewModel =
+                new FocusSessionViewModel();
+
+        FocusSessionPresenter presenter =
+                new FocusSessionPresenter(viewModel);
+
+        FocusSessionDataAccessInterface dataAccess =
+                (sessionId, elapsedSeconds) ->
+                        focusSessionTimes.put(sessionId, elapsedSeconds);
+
+        FocusSessionInteractor interactor =
+                new FocusSessionInteractor(presenter, dataAccess);
+
+        FocusSessionController controller =
+                new FocusSessionController(interactor);
+
+        FocusSessionView view = new FocusSessionView();
+
+        view.setFocusSessionController(controller);
+        view.setFocusSessionViewModel(viewModel);
+
+        FocusWeatherView combined = new FocusWeatherView(view, buildWeatherView());
+
+        register("Focus Session", "focus session", combined);
+
+        return this;
+    }
+
+    public WeatherView buildWeatherView() {
+        WeatherViewModel weatherViewModel = new WeatherViewModel();
+        WeatherDataInterface weatherData = new WeatherData();
+
+        WeatherOutputBoundary weatherPresenter = new WeatherPresenter(weatherViewModel);
+        WeatherInputBoundary weatherInteractor = new WeatherInteractor(weatherData, weatherPresenter);
+        WeatherController weatherController = new WeatherController(weatherInteractor);
+
+        WeatherView weatherView = new WeatherView(weatherViewModel);
+        weatherView.setWeatherController(weatherController);
+
+        return weatherView;
     }
 }
