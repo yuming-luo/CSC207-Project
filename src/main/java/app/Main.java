@@ -40,6 +40,11 @@ public class Main extends Application {
         stage.setTitle("Study Nook");
         stage.setScene(scene);
         showAuth();
+
+        stage.setOnCloseRequest(event -> {
+            Platform.exit();
+            System.exit(0);
+        });
         stage.show();
     }
 
@@ -72,9 +77,9 @@ public class Main extends Application {
 
         AtomicBoolean calendarSessionActive = new AtomicBoolean(true);
         ContentBuilder builder = new ContentBuilder(content, goalDao, sessionDao)
+                .addFocusSessionView()
                 .addStudyGoalView()
                 .addStudyHistoryView()
-                .addFocusSessionView()
                 .addCalendarView(userId.toString(), calendarDao, calendarDao,
                         () -> calendarSessionActive.get() && userId.equals(userSession.getCurrentUserId()));
 

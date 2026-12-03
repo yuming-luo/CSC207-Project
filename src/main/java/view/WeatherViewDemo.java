@@ -1,7 +1,6 @@
 package view;
 
 import api.WeatherData;
-import authentication_app.AuthenticationApp;
 import interface_adapter.weather_environment.WeatherController;
 import interface_adapter.weather_environment.WeatherPresenter;
 import interface_adapter.weather_environment.WeatherViewModel;
