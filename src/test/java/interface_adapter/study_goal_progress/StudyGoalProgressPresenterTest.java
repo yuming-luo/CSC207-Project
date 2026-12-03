@@ -92,6 +92,15 @@ class StudyGoalProgressPresenterTest {
     }
 
     @Test
+    void oneRemainingMinuteUsesSingular() {
+        StudyGoalProgressViewModel viewModel = new StudyGoalProgressViewModel();
+        new StudyGoalProgressPresenter(viewModel).presentProgress(
+                new StudyGoalProgressOutputData(GoalType.WEEKLY, true, 2, 1, 50.0, false));
+
+        assertEquals("1 minute remaining.", viewModel.getState().getMessage());
+    }
+
+    @Test
     void completedGoalDisplaysGoalMetMessage() {
         StudyGoalProgressViewModel viewModel =
                 new StudyGoalProgressViewModel();

@@ -3,6 +3,7 @@ package data_access;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import entity.DailyStudyGoalResult;
+import use_case.study_streak.StudyStreakSnapshotReader;
 import entity.GoalType;
 import entity.StudyGoal;
 import use_case.delete_study_goal.DeleteStudyGoalDataAccessInterface;
@@ -22,7 +23,7 @@ import java.util.Set;
 /** Study persistence using the signed-in account's RLS-protected REST connection. */
 public final class SupabaseStudyDataAccessObject implements SetStudyGoalDataAccessInterface,
         DeleteStudyGoalDataAccessInterface, StudyTargetHistoryReader,
-        StudyStreakDataAccessInterface, StudyAchievementDataAccessInterface {
+        StudyStreakDataAccessInterface, StudyAchievementDataAccessInterface, StudyStreakSnapshotReader {
     private final SupabaseRestClient rest;
     private final Clock clock;
 
@@ -113,6 +114,22 @@ public final class SupabaseStudyDataAccessObject implements SetStudyGoalDataAcce
         JsonObject args = new JsonObject();
         args.add("milestones", values);
         request(() -> rest.rpc("studynook_unlock_study_achievements", args));
+    }
+
+    @Override
+    public Snapshot refresh() {
+        JsonObject args = new JsonObject();
+        String zone = clock.getZone().getId();
+        args.addProperty("zone_name", "Z".equals(zone) ? "UTC" : zone);
+        JsonObject snapshot = request(() -> rest.rpc("studynook_refresh_focus_streak", args)).getAsJsonObject();
+        List<DailyStudyGoalResult> past = new ArrayList<>();
+        snapshot.getAsJsonArray("past").forEach(element -> {
+            JsonObject row = element.getAsJsonObject();
+            past.add(new DailyStudyGoalResult(LocalDate.parse(row.get("study_date").getAsString()),
+                    row.get("target_minutes").getAsInt(), row.get("completed_minutes").getAsInt()));
+        });
+        return new Snapshot(LocalDate.parse(snapshot.get("today").getAsString()), past,
+                snapshot.get("today_met").getAsBoolean(), getUnlockedAchievements());
     }
 
     @Override

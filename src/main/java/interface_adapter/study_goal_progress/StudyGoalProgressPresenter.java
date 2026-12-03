@@ -54,7 +54,8 @@ public class StudyGoalProgressPresenter
             int remainingMinutes = outputData.getTargetMinutes()
                     - outputData.getCompletedMinutes();
 
-            message = remainingMinutes + " minutes remaining.";
+            message = remainingMinutes
+                    + (remainingMinutes == 1 ? " minute remaining." : " minutes remaining.");
         }
 
         StudyGoalProgressState newState =

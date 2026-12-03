@@ -13,6 +13,8 @@ import interface_adapter.ViewManagerModel;
 import javafx.application.Application;
 import javafx.application.Platform;
 import javafx.scene.Scene;
+import javafx.scene.control.Alert;
+import javafx.scene.control.ButtonType;
 import javafx.scene.layout.StackPane;
 import javafx.scene.text.Font;
 import javafx.stage.Stage;
@@ -30,6 +32,7 @@ public class Main extends Application {
             new SupabaseUserDataAccessObject(userSession);
     private final GoogleCalendarData calendarDao = new GoogleCalendarData();
     private StackPane root;
+    private ContentBuilder signedInContent;
 
     @Override
     public void start(Stage stage) {
@@ -44,6 +47,10 @@ public class Main extends Application {
         showAuth();
 
         stage.setOnCloseRequest(event -> {
+            if (!confirmLeavingWithPendingStudy()) {
+                event.consume();
+                return;
+            }
             Platform.exit();
             System.exit(0);
         });
@@ -51,6 +58,7 @@ public class Main extends Application {
     }
 
     private void showAuth() {
+        signedInContent = null;
         AuthBuilder auth = new AuthBuilder(userDao, userDao, userSession);
         root.getChildren().setAll(auth.build());
 
@@ -81,7 +89,8 @@ public class Main extends Application {
 
         SupabaseFriendsDataAccessObject friendsDao = new SupabaseFriendsDataAccessObject(studyClient, username);
         AtomicBoolean sessionActive = new AtomicBoolean(true);
-        ContentBuilder builder = new ContentBuilder(content, goalDao, sessionDao)
+        ContentBuilder builder = new ContentBuilder(content, goalDao, sessionDao,
+                () -> sessionActive.get() && userId.equals(userSession.getCurrentUserId()))
                 .addFocusSessionView()
                 .addStudyGoalView()
                 .addStudyHistoryView()
@@ -90,18 +99,31 @@ public class Main extends Application {
                 .addFriendsView(username, friendsDao,
                         () -> sessionActive.get() && userId.equals(userSession.getCurrentUserId()));
 
+        signedInContent = builder;
         model.setState(builder.getNavItems().get(0).viewName());
         model.notifyViewChanged();
 
         AppFrame frame = new AppFrame(content, model, builder.getNavItems());
         frame.addLogoutListener(e -> {
-            if (AppFrame.LOGOUT_CLICKED.equals(e.getPropertyName())) {
+            if (AppFrame.LOGOUT_CLICKED.equals(e.getPropertyName()) && confirmLeavingWithPendingStudy()) {
                 sessionActive.set(false);
                 new LogoutInteractor(this::showAuth, userSession, userDao::signOut).execute();
             }
         });
         root.getChildren().setAll(frame);
 
+    }
+
+    private boolean confirmLeavingWithPendingStudy() {
+        if (signedInContent == null || !signedInContent.hasPendingFocusSaves()) {
+            return true;
+        }
+        ButtonType leave = new ButtonType("Leave anyway");
+        Alert warning = new Alert(Alert.AlertType.WARNING,
+                "Some study sessions are still waiting to be saved. Stay signed in to finish or retry the save.",
+                ButtonType.CANCEL, leave);
+        warning.initOwner(root.getScene().getWindow());
+        return warning.showAndWait().filter(leave::equals).isPresent();
     }
 
     public static void main(String[] args) {

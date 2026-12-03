@@ -7,59 +7,73 @@ import use_case.view_study_history.StudySessionDataAccessInterface;
 
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.UUID;
 
-public final class SupabaseStudySessionDataAccessObject
-        implements StudySessionDataAccessInterface {
-
-    private static final String TABLE = "study_sessions";
-
+public final class SupabaseStudySessionDataAccessObject implements StudySessionDataAccessInterface {
     private final SupabaseRestClient client;
     private final UUID userId;
 
-    public SupabaseStudySessionDataAccessObject(
-            SupabaseRestClient client, UUID userId) {
+    public SupabaseStudySessionDataAccessObject(SupabaseRestClient client, UUID userId) {
         this.client = client;
         this.userId = userId;
     }
 
     @Override
     public void addSession(StudyHistoryEntry session) {
-        JsonObject row = new JsonObject();
-        row.addProperty("user_id", userId.toString());
-        row.addProperty("start_time", session.getStartTime().toString());
-        row.addProperty("duration_minutes", session.getDurationMinutes());
-        row.addProperty("drink", session.getDrink());
+        JsonObject args = new JsonObject();
+        args.addProperty("session_key", session.getSessionId().toString());
+        args.addProperty("started", session.getStarted().toString());
+        args.addProperty("ended", session.getEnded().toString());
+        args.addProperty("seconds_active", session.getActiveSeconds());
+        args.addProperty("drink_name", session.getDrink());
+        args.addProperty("reason", session.getEndReason());
+        args.addProperty("zone_name", session.getZone().getId().equals("Z") ? "UTC" : session.getZone().getId());
 
+        String outcome;
         try {
-            client.insert(TABLE, row);
-        } catch (Exception exception) {
-            throw new IllegalStateException("Could not save study session", exception);
+            outcome = client.rpc("studynook_save_focus_session", args).getAsString();
+        }
+        catch (Exception failure) {
+            throw new IllegalStateException("Could not save study session. Retry when connected.", failure);
+        }
+        if ("finalized".equals(outcome)) {
+            throw new IllegalStateException("This study day has already been finalized.");
+        }
+        if (!"saved".equals(outcome)) {
+            throw new IllegalStateException("This session conflicts with an existing study record.");
         }
     }
 
     @Override
     public List<StudyHistoryEntry> getCompletedSessions() {
-        String query = "select=start_time,duration_minutes,drink"
-                + "&user_id=eq." + userId
-                + "&order=start_time.desc";
-
+        List<StudyHistoryEntry> sessions = new ArrayList<>();
+        long lastId = Long.MIN_VALUE;
         try {
-            List<StudyHistoryEntry> sessions = new ArrayList<>();
-            for (JsonElement element : client.select(TABLE, query)) {
-                JsonObject row = element.getAsJsonObject();
-                JsonElement drink = row.get("drink");
-
-                sessions.add(new StudyHistoryEntry(
-                        LocalDateTime.parse(row.get("start_time").getAsString()),
-                        row.get("duration_minutes").getAsInt(),
-                        drink == null || drink.isJsonNull() ? null : drink.getAsString()
-                ));
+            while (true) {
+                String query = "select=id,start_time,duration_minutes,active_seconds,drink"
+                        + "&user_id=eq." + userId + "&id=gt." + lastId + "&order=id.asc&limit=200";
+                var page = client.select("study_sessions", query);
+                if (page.isEmpty()) {
+                    break;
+                }
+                for (JsonElement element : page) {
+                    JsonObject row = element.getAsJsonObject();
+                    JsonElement drink = row.get("drink");
+                    JsonElement seconds = row.get("active_seconds");
+                    long duration = seconds == null || seconds.isJsonNull()
+                            ? row.get("duration_minutes").getAsLong() * 60 : seconds.getAsLong();
+                    sessions.add(new StudyHistoryEntry(LocalDateTime.parse(row.get("start_time").getAsString()),
+                            duration, drink == null || drink.isJsonNull() ? null : drink.getAsString()));
+                    lastId = row.get("id").getAsLong();
+                }
             }
+            sessions.sort(Comparator.comparing(StudyHistoryEntry::getStartTime).reversed());
             return sessions;
-        } catch (Exception exception) {
-            throw new IllegalStateException("Could not load study history", exception);
+        }
+        catch (Exception failure) {
+            throw new IllegalStateException("Could not load study history.", failure);
         }
     }
 }
