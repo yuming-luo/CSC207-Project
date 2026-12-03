@@ -154,7 +154,7 @@ public class ContentBuilder {
         StudyGoalProgressController progressController =
                 new StudyGoalProgressController(progressInteractor);
 
-// Connect progress components to the existing Swing view.
+        // Connect progress components to the existing Swing view.
         view.bindProgressViewModel(progressViewModel);
         view.bindProgressController(progressController);
 
@@ -269,7 +269,7 @@ public class ContentBuilder {
                         focusSessionTimes.put(sessionId, elapsedSeconds);
 
         FocusSessionInteractor interactor =
-                new FocusSessionInteractor(presenter, dataAccess);
+                new FocusSessionInteractor(presenter, dataAccess, studySessionDao);
 
         FocusSessionController controller =
                 new FocusSessionController(interactor);

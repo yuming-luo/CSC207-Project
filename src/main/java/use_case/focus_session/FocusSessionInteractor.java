@@ -3,6 +3,9 @@ package use_case.focus_session;
 import entity.FocusSession.FocusSession;
 import java.util.UUID;
 import entity.FocusSession.SessionState;
+import java.time.LocalDateTime;
+import use_case.view_study_history.StudyHistoryEntry;
+import use_case.view_study_history.StudySessionDataAccessInterface;
 
 public class FocusSessionInteractor implements FocusSessionInputBoundary{
 
@@ -12,16 +15,30 @@ public class FocusSessionInteractor implements FocusSessionInputBoundary{
     private String selectedDrink;
     private final FocusSessionDataAccessInterface dataAccess;
     private String sessionId;
+    private final StudySessionDataAccessInterface studySessionDao;
+    private LocalDateTime sessionStartTime;
+    private String historySaveError;
 
-    public FocusSessionInteractor(FocusSessionOutputBoundary outputBoundary, FocusSessionDataAccessInterface dataAccess) {
+    public FocusSessionInteractor(
+            FocusSessionOutputBoundary outputBoundary,
+            FocusSessionDataAccessInterface dataAccess) {
+        this(outputBoundary, dataAccess, null);
+    }
+
+    public FocusSessionInteractor(
+            FocusSessionOutputBoundary outputBoundary,
+            FocusSessionDataAccessInterface dataAccess,
+            StudySessionDataAccessInterface studySessionDao) {
         this.outputBoundary = outputBoundary;
         this.dataAccess = dataAccess;
+        this.studySessionDao = studySessionDao;
     }
 
 
     @Override
     public void start(FocusSessionInputData inputData) {
         this.sessionId = UUID.randomUUID().toString();
+        this.sessionStartTime = LocalDateTime.now();
         this.currentSession = new FocusSession(
                 inputData.getDuration(),
                 inputData.getTimerMode()
@@ -35,11 +52,8 @@ public class FocusSessionInteractor implements FocusSessionInputBoundary{
 
     @Override
     public void pause() {
-        if (this.currentSession != null && this.currentSession.getState() == SessionState.RUNNING) {
-            this.currentSession.pause();
-
-           this.currentSession.pause();
-           saveStudyTime();
+        if (currentSession != null && currentSession.getState() == SessionState.RUNNING) {
+            currentSession.pause();
         }
         updateOutput();
     }
@@ -106,12 +120,31 @@ public class FocusSessionInteractor implements FocusSessionInputBoundary{
             return;
         }
         outputBoundary.prepareSuccessView(outputData);
+
+        if (historySaveError != null) {
+            outputBoundary.prepareFailView(historySaveError);
+            historySaveError = null;
+        }
     }
 
     private void saveStudyTime() {
-        dataAccess.saveStudyTime(
-                this.sessionId,
-                this.currentSession.getElapsedSeconds()
+        int elapsedSeconds = currentSession.getElapsedSeconds();
+        dataAccess.saveStudyTime(sessionId, elapsedSeconds);
+
+        if (studySessionDao == null || elapsedSeconds <= 0) {
+            return;
+        }
+
+        StudyHistoryEntry entry = new StudyHistoryEntry(
+                sessionStartTime,
+                elapsedSeconds / 60,
+                selectedDrink
         );
+
+        try {
+            studySessionDao.addSession(entry);
+        } catch (IllegalStateException exception) {
+            historySaveError = "Could not save this session to Study History.";
+        }
     }
 }

@@ -5,9 +5,9 @@ import data_access.SupabaseStudyDataAccessObject;
 import okhttp3.OkHttpClient;
 import java.time.Clock;
 import java.util.UUID;
+import data_access.SupabaseStudySessionDataAccessObject;
 import java.util.Locale;
 import data_access.SupabaseFriendsDataAccessObject;
-import data_access.InMemoryStudySessionDataAccessObject;
 import data_access.SupabaseUserDataAccessObject;
 import interface_adapter.ViewManagerModel;
 import javafx.application.Application;
@@ -76,7 +76,8 @@ public class Main extends Application {
                 .callTimeout(15, java.util.concurrent.TimeUnit.SECONDS).build(),
                 userSession, userId);
         SupabaseStudyDataAccessObject goalDao = new SupabaseStudyDataAccessObject(studyClient, Clock.systemDefaultZone());
-        StudySessionDataAccessInterface sessionDao = new InMemoryStudySessionDataAccessObject();
+        StudySessionDataAccessInterface sessionDao = new SupabaseStudySessionDataAccessObject(studyClient, userId);
+        AtomicBoolean calendarSessionActive = new AtomicBoolean(true);
 
         SupabaseFriendsDataAccessObject friendsDao = new SupabaseFriendsDataAccessObject(studyClient, username);
         AtomicBoolean sessionActive = new AtomicBoolean(true);
