@@ -37,6 +37,11 @@ public class Main extends Application {
         stage.setTitle("Study Nook");
         stage.setScene(scene);
         showAuth();
+
+        stage.setOnCloseRequest(event -> {
+            Platform.exit();
+            System.exit(0);
+        });
         stage.show();
     }
 
@@ -68,9 +73,9 @@ public class Main extends Application {
         StudySessionDataAccessInterface sessionDao = new InMemoryStudySessionDataAccessObject();
 
         ContentBuilder builder = new ContentBuilder(content, goalDao, sessionDao)
+                .addFocusSessionView()
                 .addStudyGoalView()
-                .addStudyHistoryView()
-                .addFocusSessionView();
+                .addStudyHistoryView();
 
         model.setState(builder.getNavItems().get(0).viewName());
         model.notifyViewChanged();

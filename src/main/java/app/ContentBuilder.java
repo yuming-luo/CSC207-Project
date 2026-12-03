@@ -1,5 +1,6 @@
 package app;
 
+import api.WeatherData;
 import interface_adapter.delete_study_goal.DeleteStudyGoalController;
 import interface_adapter.delete_study_goal.DeleteStudyGoalPresenter;
 import interface_adapter.set_study_goal.SetStudyGoalController;
@@ -8,15 +9,20 @@ import interface_adapter.set_study_goal.SetStudyGoalViewModel;
 import interface_adapter.view_study_history.ViewStudyHistoryController;
 import interface_adapter.view_study_history.ViewStudyHistoryPresenter;
 import interface_adapter.view_study_history.ViewStudyHistoryViewModel;
+import interface_adapter.weather_environment.WeatherController;
+import interface_adapter.weather_environment.WeatherPresenter;
+import interface_adapter.weather_environment.WeatherViewModel;
 import javafx.embed.swing.SwingNode;
 import javafx.scene.Node;
 import use_case.delete_study_goal.DeleteStudyGoalInteractor;
 import use_case.set_study_goal.SetStudyGoalInteractor;
 import use_case.set_study_goal.SetStudyGoalOutputBoundary;
 import use_case.view_study_history.*;
-import view.NavItem;
-import view.SetStudyGoalView;
-import view.ViewStudyHistoryPanel;
+import use_case.weather_environment.WeatherDataInterface;
+import use_case.weather_environment.WeatherInputBoundary;
+import use_case.weather_environment.WeatherInteractor;
+import use_case.weather_environment.WeatherOutputBoundary;
+import view.*;
 
 import data_access.SupabaseStudyDataAccessObject;
 
@@ -47,7 +53,7 @@ import interface_adapter.focus_session.FocusSessionPresenter;
 import interface_adapter.focus_session.FocusSessionViewModel;
 import use_case.focus_session.FocusSessionInteractor;
 import use_case.focus_session.FocusSessionDataAccessInterface;
-import view.FocusSessionView;
+
 import java.util.HashMap;
 import java.util.Map;
 
@@ -202,8 +208,24 @@ public class ContentBuilder {
         view.setFocusSessionController(controller);
         view.setFocusSessionViewModel(viewModel);
 
-        register("Focus Session", "focus session", view);
+        FocusWeatherView combined = new FocusWeatherView(view, buildWeatherView());
+
+        register("Focus Session", "focus session", combined);
 
         return this;
+    }
+
+    public WeatherView buildWeatherView() {
+        WeatherViewModel weatherViewModel = new WeatherViewModel();
+        WeatherDataInterface weatherData = new WeatherData();
+
+        WeatherOutputBoundary weatherPresenter = new WeatherPresenter(weatherViewModel);
+        WeatherInputBoundary weatherInteractor = new WeatherInteractor(weatherData, weatherPresenter);
+        WeatherController weatherController = new WeatherController(weatherInteractor);
+
+        WeatherView weatherView = new WeatherView(weatherViewModel);
+        weatherView.setWeatherController(weatherController);
+
+        return weatherView;
     }
 }

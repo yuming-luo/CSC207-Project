@@ -15,6 +15,7 @@ public class WeatherPresenter implements WeatherOutputBoundary {
 
         final WeatherState weatherState = weatherViewModel.getState();
         weatherState.setWeather(response.getWeather());
+        weatherState.setWeatherError(null);
         weatherViewModel.notifyStateChanged();
     }
 
