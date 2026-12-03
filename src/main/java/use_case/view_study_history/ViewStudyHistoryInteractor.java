@@ -17,15 +17,15 @@ public class ViewStudyHistoryInteractor
         this.presenter = presenter;
     }
 
+    private static int totalMinutes(List<StudyHistoryEntry> sessions) {
+        return Math.toIntExact(sessions.stream().mapToLong(StudyHistoryEntry::getActiveSeconds).sum() / 60);
+    }
+
     @Override
     public void execute() {
         List<StudyHistoryEntry> sessions = dataAccess.getCompletedSessions();
 
-        int totalMinutes = 0;
-
-        for (StudyHistoryEntry session : sessions) {
-            totalMinutes += session.getDurationMinutes();
-        }
+        int totalMinutes = totalMinutes(sessions);
 
         ViewStudyHistoryOutputData outputData = new ViewStudyHistoryOutputData(sessions, totalMinutes);
 
@@ -53,11 +53,7 @@ public class ViewStudyHistoryInteractor
         }
 
         // Calculate total study time
-        int totalMinutes = 0;
-
-        for (StudyHistoryEntry entry : filteredEntries) {
-            totalMinutes += entry.getDurationMinutes();
-        }
+        int totalMinutes = totalMinutes(filteredEntries);
 
         // Prepare output data
         ViewStudyHistoryOutputData outputData =

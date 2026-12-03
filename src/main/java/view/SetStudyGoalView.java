@@ -9,6 +9,7 @@ import interface_adapter.study_streak.StudyStreakState;
 import interface_adapter.study_streak.StudyStreakViewModel;
 import interface_adapter.study_streak.StudyStreakController;
 
+import java.awt.Color;
 import java.awt.FlowLayout;
 import java.beans.PropertyChangeEvent;
 import java.beans.PropertyChangeListener;
@@ -21,11 +22,13 @@ import javax.swing.JTextField;
 
 import javax.swing.BoxLayout;
 import javax.swing.JProgressBar;
+import javax.swing.plaf.basic.BasicProgressBarUI;
 
 import interface_adapter.study_goal_progress.StudyGoalProgressState;
 import interface_adapter.study_goal_progress.StudyGoalProgressViewModel;
 import javax.swing.SwingUtilities;
 import javax.swing.SwingWorker;
+import java.util.function.BooleanSupplier;
 import java.util.ArrayDeque;
 import java.util.Queue;
 import java.util.concurrent.ExecutionException;
@@ -59,8 +62,8 @@ public class SetStudyGoalView extends JPanel
     private final JLabel progressPercentageLabel =
             new JLabel("Not loaded");
 
-    private final JProgressBar progressBar =
-            new JProgressBar(0, 100);
+    private static final int PROGRESS_SCALE = 10;
+    private final JProgressBar progressBar = new JProgressBar(0, 100 * PROGRESS_SCALE);
 
     private final JLabel progressMessageLabel =
             new JLabel(" ");
@@ -94,6 +97,8 @@ public class SetStudyGoalView extends JPanel
     private final Queue<Runnable> requests = new ArrayDeque<>();
     private boolean requestRunning;
 
+    private final BooleanSupplier studySessionActive;
+
     public SetStudyGoalView(SetStudyGoalController controller,
                             DeleteStudyGoalController deleteController,
                             SetStudyGoalViewModel viewModel) {
@@ -102,6 +107,13 @@ public class SetStudyGoalView extends JPanel
 
     public SetStudyGoalView(SetStudyGoalController controller, DeleteStudyGoalController deleteController,
                             SetStudyGoalViewModel viewModel, boolean backgroundRequests) {
+        this(controller, deleteController, viewModel, backgroundRequests, () -> true);
+    }
+
+    public SetStudyGoalView(SetStudyGoalController controller, DeleteStudyGoalController deleteController,
+                            SetStudyGoalViewModel viewModel, boolean backgroundRequests,
+                            BooleanSupplier studySessionActive) {
+        this.studySessionActive = studySessionActive;
         this.backgroundRequests = backgroundRequests;
         this.controller = controller;
         this.deleteController = deleteController;
@@ -151,6 +163,12 @@ public class SetStudyGoalView extends JPanel
         progressBar.setMaximumSize(new Dimension(300, 24));
         progressBar.setAlignmentX(Component.LEFT_ALIGNMENT);
 
+        // Use the StudyNook palette even when Swing is embedded in a JavaFX SwingNode.
+        progressBar.setUI(new BasicProgressBarUI());
+        progressBar.setForeground(new Color(0x40513B));
+        progressBar.setBackground(new Color(0xDCE5CC));
+        progressBar.setOpaque(true);
+        progressBar.setBorder(BorderFactory.createLineBorder(new Color(0x708668)));
         progressBar.setStringPainted(false);
 
         progressPanel.add(new JLabel("Study Goal Progress"));
@@ -241,6 +259,9 @@ public class SetStudyGoalView extends JPanel
     }
 
     private void renderGoalState(SetStudyGoalState state) {
+        if (!studySessionActive.getAsBoolean()) {
+            return;
+        }
 
         if (!state.getError().isEmpty()) {
             messageLabel.setText(state.getError());
@@ -262,6 +283,12 @@ public class SetStudyGoalView extends JPanel
      * @param state the progress information to display
      */
     private void updateProgressDisplay(StudyGoalProgressState state) {
+        if (!studySessionActive.getAsBoolean()) {
+            return;
+        }
+        if (state != null && state.getGoalType() != goalTypeBox.getSelectedItem()) {
+            return;
+        }
         if (state == null) {
             progressDetailsLabel.setText("Study progress not loaded.");
             progressBar.setValue(0);
@@ -283,14 +310,18 @@ public class SetStudyGoalView extends JPanel
 
         progressDetailsLabel.setText(
                 state.getCompletedMinutes() + " / "
-                        + state.getTargetMinutes() + " minutes studied");
+                        + state.getTargetMinutes()
+                        + (state.getTargetMinutes() == 1 ? " minute studied" : " minutes studied"));
 
 
         // Cap the displayed percentage between 0% and 100%.
         double displayPercentage = Math.min(100.0,
                 Math.max(0.0, state.getProgressPercentage()));
 
-        progressBar.setValue((int) Math.round(displayPercentage));
+        int scaledProgress = (int) Math.round(displayPercentage * PROGRESS_SCALE);
+        // Keep a narrow fill visible at this bar's size for positive values below 1%.
+        int minimumVisibleProgress = PROGRESS_SCALE;
+        progressBar.setValue(displayPercentage > 0 ? Math.max(minimumVisibleProgress, scaledProgress) : 0);
 
         progressPercentageLabel.setText(
                 String.format("%.1f%%", displayPercentage));
@@ -299,12 +330,19 @@ public class SetStudyGoalView extends JPanel
         progressMessageLabel.setText(state.getMessage());
     }
 
+    private static String formatDays(int days) {
+        return days + (days == 1 ? " day" : " days");
+    }
+
     /**
      * Updates the Study Streak and Achievements section.
      *
      * @param state the calculated study streak state
      */
     private void updateStreakDisplay(StudyStreakState state) {
+        if (!studySessionActive.getAsBoolean()) {
+            return;
+        }
         if (state == null) {
             currentStreakLabel.setText("Current streak: Not loaded");
             longestStreakLabel.setText("Longest streak: Not loaded");
@@ -312,10 +350,10 @@ public class SetStudyGoalView extends JPanel
         }
 
         currentStreakLabel.setText(
-                "Current streak: " + state.getCurrentStreak() + " days");
+                "Current streak: " + formatDays(state.getCurrentStreak()));
 
         longestStreakLabel.setText(
-                "Longest streak: " + state.getLongestStreak() + " days");
+                "Longest streak: " + formatDays(state.getLongestStreak()));
 
         threeDayAchievementLabel.setText(
                 "Getting Started (3 days): "
@@ -450,7 +488,7 @@ public class SetStudyGoalView extends JPanel
             // Clear messages from the previously selected goal.
             messageLabel.setText(" ");
 
-            // Load progress for the newly selected goal.
+            updateProgressDisplay(null);
             refreshProgress();
         });
 
@@ -461,7 +499,15 @@ public class SetStudyGoalView extends JPanel
     /**
      * Requests the latest progress for the selected goal.
      */
+    public void refreshSavedStudy() {
+        refreshProgress();
+        refreshStreak();
+    }
+
     private void runStudyRequest(Runnable operation) {
+        if (!studySessionActive.getAsBoolean()) {
+            return;
+        }
         if (!backgroundRequests) {
             operation.run();
             return;
@@ -481,12 +527,19 @@ public class SetStudyGoalView extends JPanel
         new SwingWorker<Void, Void>() {
             @Override
             protected Void doInBackground() {
-                next.run();
+                if (studySessionActive.getAsBoolean()) {
+                    next.run();
+                }
                 return null;
             }
 
             @Override
             protected void done() {
+                if (!studySessionActive.getAsBoolean()) {
+                    requests.clear();
+                    requestRunning = false;
+                    return;
+                }
                 try {
                     get();
                 }

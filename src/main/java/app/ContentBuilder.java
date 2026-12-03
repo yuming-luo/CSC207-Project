@@ -48,7 +48,10 @@ import interface_adapter.study_streak.StudyStreakPresenter;
 import interface_adapter.study_streak.StudyStreakViewModel;
 
 import use_case.study_streak.StudyStreakCalculator;
-import use_case.study_streak.StudyStreakInteractor;
+import use_case.study_streak.PersistedStudyStreakInteractor;
+import javafx.scene.control.Button;
+import javafx.scene.control.Label;
+import java.time.Clock;
 
 import interface_adapter.study_goal_progress.StudyGoalProgressController;
 import interface_adapter.study_goal_progress.StudyGoalProgressPresenter;
@@ -69,10 +72,7 @@ import interface_adapter.focus_session.FocusSessionController;
 import interface_adapter.focus_session.FocusSessionPresenter;
 import interface_adapter.focus_session.FocusSessionViewModel;
 import use_case.focus_session.FocusSessionInteractor;
-import use_case.focus_session.FocusSessionDataAccessInterface;
 
-import java.util.HashMap;
-import java.util.Map;
 
 public class ContentBuilder {
     private final SupabaseStudyDataAccessObject studyGoalDao;
@@ -81,16 +81,20 @@ public class ContentBuilder {
 
     private final ContentPane content;
     private final ArrayList<NavItem> navItems = new ArrayList<>();
-    private final Map<String, Integer> focusSessionTimes = new HashMap<>();
+    private final BooleanSupplier studySessionActive;
+    private SetStudyGoalView studyGoalView;
+    private ViewStudyHistoryPanel historyView;
+    private FocusSessionSaveQueue focusSaves;
 
 
     public ContentBuilder(
             ContentPane content,
             SupabaseStudyDataAccessObject studyGoalDao,
-            StudySessionDataAccessInterface sessionDao) {
+            StudySessionDataAccessInterface sessionDao, BooleanSupplier studySessionActive) {
         this.content = content;
         this.studyGoalDao = studyGoalDao;
         this.studySessionDao = sessionDao;
+        this.studySessionActive = studySessionActive;
     }
 
     public ArrayList<NavItem> getNavItems() {
@@ -102,15 +106,12 @@ public class ContentBuilder {
         navItems.add(new NavItem(label, viewName));
     }
 
-    private Node wrapSwing(JComponent view) {
-        SwingNode node = new SwingNode();
-        SwingUtilities.invokeLater(() -> node.setContent(view));
-        return node;
-    }
-
     public ContentBuilder addStudyGoalView() {
         SwingNode node = new SwingNode();
-        SwingUtilities.invokeLater(() -> node.setContent(buildStudyGoalView()));
+        SwingUtilities.invokeLater(() -> {
+            studyGoalView = buildStudyGoalView();
+            node.setContent(studyGoalView);
+        });
         StackPane.setAlignment(node, Pos.TOP_LEFT);
         register("Study Goal", SetStudyGoalViewModel.VIEW_NAME, node);
         return this;
@@ -133,7 +134,7 @@ public class ContentBuilder {
                         deletePresenter);
         DeleteStudyGoalController deleteController = new DeleteStudyGoalController(deleteInteractor);
 
-        SetStudyGoalView view = new SetStudyGoalView(controller, deleteController, studyGoalViewModel, true);
+        SetStudyGoalView view = new SetStudyGoalView(controller, deleteController, studyGoalViewModel, true, studySessionActive);
 
         // Study Goal Progress components.
         StudyGoalProgressViewModel progressViewModel =
@@ -169,16 +170,8 @@ public class ContentBuilder {
                 new StudyStreakCalculator();
 
 
-        StudyStreakInteractor streakInteractor =
-                new StudyStreakInteractor(
-                        studyGoalDao,
-                        studyGoalDao,
-                        minutesCalculator,
-                        streakCalculator,
-                        streakPresenter,
-                        studyGoalDao,
-                        studyGoalDao,
-                        false);
+        PersistedStudyStreakInteractor streakInteractor =
+                new PersistedStudyStreakInteractor(studyGoalDao, streakCalculator, streakPresenter);
 
         StudyStreakController streakController =
                 new StudyStreakController(streakInteractor);
@@ -250,9 +243,13 @@ public class ContentBuilder {
         ViewStudyHistoryInputBoundary interactor = new ViewStudyHistoryInteractor(studySessionDao, presenter);
         ViewStudyHistoryController controller = new ViewStudyHistoryController(interactor);
 
-        ViewStudyHistoryPanel view = new ViewStudyHistoryPanel(studyHistoryViewModel, controller);
-
-        register("Study History", studyHistoryViewModel.VIEW_NAME, wrapSwing(view));
+        SwingNode node = new SwingNode();
+        SwingUtilities.invokeLater(() -> {
+            historyView = new ViewStudyHistoryPanel(studyHistoryViewModel, controller, studySessionActive);
+            node.setContent(historyView);
+            historyView.refreshSavedStudy();
+        });
+        register("Study History", ViewStudyHistoryViewModel.VIEW_NAME, node);
         return this;
     }
 
@@ -264,18 +261,22 @@ public class ContentBuilder {
         FocusSessionPresenter presenter =
                 new FocusSessionPresenter(viewModel);
 
-        FocusSessionDataAccessInterface dataAccess =
-                (sessionId, elapsedSeconds) ->
-                        focusSessionTimes.put(sessionId, elapsedSeconds);
-
+        Label saveStatus = new Label();
+        saveStatus.setWrapText(true);
+        saveStatus.managedProperty().bind(saveStatus.textProperty().isNotEmpty());
+        Button retry = new Button("Retry save");
+        focusSaves = new FocusSessionSaveQueue(studySessionDao, studySessionActive,
+                () -> SwingUtilities.invokeLater(this::refreshSavedStudy), saveStatus, retry);
         FocusSessionInteractor interactor =
-                new FocusSessionInteractor(presenter, dataAccess, studySessionDao);
+                new FocusSessionInteractor(presenter, (id, seconds) -> { }, focusSaves::enqueue,
+                        Clock.systemDefaultZone());
 
         FocusSessionController controller =
                 new FocusSessionController(interactor);
 
         FocusSessionView view = new FocusSessionView();
 
+        view.getChildren().addAll(saveStatus, retry);
         view.setFocusSessionController(controller);
         view.setFocusSessionViewModel(viewModel);
 
@@ -284,6 +285,21 @@ public class ContentBuilder {
         register("Focus Session", "focus session", combined);
 
         return this;
+    }
+
+    boolean hasPendingFocusSaves() {
+        return focusSaves != null && focusSaves.hasPending();
+    }
+
+    private void refreshSavedStudy() {
+        if (studySessionActive.getAsBoolean()) {
+            if (historyView != null) {
+                historyView.refreshSavedStudy();
+            }
+            if (studyGoalView != null) {
+                studyGoalView.refreshSavedStudy();
+            }
+        }
     }
 
     public WeatherView buildWeatherView() {
