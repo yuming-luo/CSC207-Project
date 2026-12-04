@@ -82,9 +82,9 @@ Preconditions:
 - Application running
 
 Trigger: 
-- User opens daily goal section
+- User opens study goal section
 
-Success outcome: Progress of daily goal completion is displayed
+Success outcome: Progress of daily, weekly goal completion, streaks and permanent achievements is displayed
 
 Main success scenario:
 
@@ -92,7 +92,7 @@ Main success scenario:
 2. The user enters their target study time in minutes and saves the goal
 3. The user completes Focus Sessions
 4. The system automatically updates their goal progress based on their accumulated active study time
-5. The system displays the completed minutes, target minutes, progress percentage and remaining minutes
+5. The system displays the completed minutes, target minutes, progress percentage and remaining minutes of goal
 6. The system displays the user's current streak, longest streak and achievements
 
 Extensions:
@@ -118,12 +118,12 @@ Success outcome: User can review saved study sessions and their study patterns.
 
 Main success scenario:
 1. User opens the Study History screen.
-2. System retrieves previously saved study sessions.
+2. System retrieves successfully saved study sessions with positive active time.
 3. System displays session dates, durations, and completion statuses.
 4. User selects a date range.
 5. System filters the session records.
 6. System calculates and shows statistics such as total focus time and completed session count.
-7. System displays the results in a clean way, such as a simple chart.
+7. System displays the results in a chart.
 
 Extensions:
 - No saved sessions: System displays an empty message.
@@ -136,25 +136,25 @@ Name: Weather-based Study Environment
 Primary actor: User
 
 Preconditions: 
-- Application running
+- User is on focus session screen
 
 Trigger: 
-- User enters or selects a city and requests a weather update.
+- User enters or selects a city
 
-Success outcome: System displays weather information and related background.
+Success outcome: System displays current weather-related background.
 
 Main success scenario:
 1. User inputs a city. 
 2. System finds geographic coordinates of the city.
 3. System sends a request to an external weather API.
 4. System receives and interprets the weather information.
-5. System categorizes the weather into "sunny", "cloudy", "rainy" and "snowy".
+5. System categorizes the weather into "sunny", "cloudy", "rainy", "snowy" and "thunder".
 6. Application updates the background of focus session to match the weather conditions.
 
 Extensions:
 - Invalid city: System asks the user to enter another location.
 - API unavailable: System keeps a default background and displays an error message.
-- Unexpected weather: System uses a neutral background.
+- Unexpected weather: System uses a default background.
 - Slow API response: The timer remains responsive while weather data is loading.
 
 ### Use Case 5
@@ -173,7 +173,7 @@ Success outcome: A new account is created and the user is logged in with an empt
 
 Main success scenario:
 1. User opens the sign-up screen
-2. User enters a username/email and password
+2. User enters a username and password
 3. User confirms their password
 4. User clicks sign up
 5. System validates the details and confirms no account already exists with them
@@ -204,7 +204,7 @@ Success outcome: User is authenticated and can access their saved study history 
 
 Main success scenario:
 1. User opens the login screen
-2. User enters their username/email and password
+2. User enters their username and password
 3. User clicks log in
 4. System verifies the credentials
 5. System loads the user's study history and study goals
@@ -266,7 +266,7 @@ Main success scenario:
 1. User opens the friends screen
 2. User searches for another user by username
 3. System displays the matching user
-4. User clicks add friend
+4. User clicks send friend request
 5. System sends a friend request to the other user
 6. The other user receives the request and accepts it
 7. System adds each user to the other's friends list
@@ -320,12 +320,12 @@ Extensions:
 | Rolly Gao | Study Analytics |
 
 ## Other Use Cases
-| Team Member | Use Case |
-|-------------|--------------|
-| Theint Thin Zar Thu | Friend Request + Calendar(UI & Use Case) |
-| Onyx | Calendar(OAuth & API) |
-| Melody Luo | Friend Music Viewing |
-| Rolly Gao | Authentication |
+| Team Member         | Use Case                                                                |
+|---------------------|-------------------------------------------------------------------------|
+| Theint Thin Zar Thu | Friend Request + Calendar(UI & Use Case) + Spotify Supabase integration |
+| Onyx                | Calendar(OAuth & API)                                                   |
+| Melody Luo          | Friend Music Viewing                                                    |
+| Rolly Gao           | Authentication                                                          |
 
 ---
 
@@ -455,22 +455,18 @@ We created our UI mock-up on Figma: https://www.figma.com/design/YSTlU7VrgzNDMus
 
 ### Config
 
-Configure API key and path to credentials file into environmental variables of [app.Launcher](src/main/java/app/Launcher.java)
-file with these variable names:
-
-`key="..." ; STUDYNOOK_GOOGLE_CREDENTIALS = "path to file"`
-
-### Run
-Run the application through its launcher class, `app.Launcher`:
-
-### Enable Spotify in IntelliJ
+#### Enable Spotify in IntelliJ
 
 1. Open the Study Nook app in the Spotify Developer Dashboard. The app uses the **Web API**.
 2. In the app settings, register `http://127.0.0.1:8765/spotify-callback` as a redirect URI and save it. Copy the app’s **Client ID**. Confirm that the Spotify accounts used for testing are allowed by the app configuration.
-3. In IntelliJ, open **Run → Edit Configurations → Launcher**. Under **Environment variables**, add `SPOTIFY_CLIENT_ID` and set its value to the copied Client ID. A client secret is not needed.
-4. Restart **Launcher** and play a song in Spotify.
-5. In Study Nook, open **Focus Session → Stats → Connect Spotify** and complete sign-in in the browser. Return to the app to see the current artist and your recent top artists.
-6. Friend sharing requires the reviewed [091_friend_playback.sql](src/main/resources/db/migration/091_friend_playback.sql) migration on the team's Supabase project. The migration and RPCs were tested in disposable PostgreSQL. Live Spotify integration is pending team verification.
+
+Configure API key and path to credentials file into environmental variables of [app.Launcher](src/main/java/app/Launcher.java)
+file with these variable names:
+
+`key="..." ; STUDYNOOK_GOOGLE_CREDENTIALS = "path to file"; SPOTIFY_CLIENT_ID="..."`
+
+### Run
+Run the application through its launcher class, `app.Launcher`:
 
 ---
 
