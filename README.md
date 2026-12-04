@@ -29,7 +29,8 @@ As a user, I want to set a study-time goal and monitor my progress so I can acco
 As a user, I want to be able to view my past study statistics so I can keep track of my productivity.
 ### User Story 4
 As a user, I want the background to change according to the weather of my chosen city, so I have a personalized study environment.
-
+### User Story 5
+As a user, I want to see which artist I'm listening to and check my recent top artists without leaving my focus session. 
 (Add additional user stories as needed.)
 
 ---
@@ -139,6 +140,23 @@ Extensions:
 - Unexpected weather: System uses a neutral background.
 - Slow API response: The timer remains responsive while weather data is loading.
 
+### Use Case 5 
+
+**Primary actor:** A student with a Spotify account whom listens to music while studying.
+
+**Preconditions:** Study Nook is running with a Spotify Client ID configured.
+
+**Main success scenario:**
+
+1. The student opens **Focus Session → Stats → Connect Spotify**.
+2. The student signs in to Spotify in their browser and grants Study Nook access.
+3. While a song is playing, the current artist appears beneath the drink illustration.
+4. The Stats sidebar displays the student’s top three artists across Spotify over approximately the past four weeks.
+
+**Extensions:**
+
+- When playback is paused or stopped, the current artist label disappears on the next refresh.
+- Playback refreshes every 30 seconds while the Focus Session screen is open. The student can also manually select **Refresh Spotify** to update it immediately.
 ---
 
 ## Minimal Viable Product (MVP)
@@ -149,6 +167,7 @@ Extensions:
 | Onyx | Weather-based Environment |
 | Melody Luo | Study Timer |
 | Rolly Gao | Study Analytics |
+
 
 ---
 
@@ -174,7 +193,18 @@ Example call: Current Weather London
 
 **How it is used in the program:**
 
----
+**API Name:** Spotify API
+
+**Documentation:** https://developer.spotify.com/documentation/web-api
+
+Example call: Get the current user's playing track
+
+GET https://api.spotify.com/v1/me/player/currently-playing
+
+{ "is_playing": true, "item": { "name": "deja vu", "artists": [{ "name": "Olivia Rodrigo" }] } }
+
+**How it is used in the program:** Study Nook shows the current artist beneath the drink and the user’s top three recent artists in the Stats sidebar.
+
 
 ## Design Diagrams
 
@@ -186,6 +216,14 @@ Example call: Current Weather London
 ---
 
 ## How to Run
+
+### Enable Spotify in IntelliJ
+
+1. Open the StudyNook in the Spotify Developer Dashboard. The app uses the **Web API**.
+2. In the app settings, register `http://127.0.0.1:8765/spotify-callback` as a redirect URI and save it. Copy the app’s **Client ID** from the Spotify Developer's Dashboard for StudyNook.
+3. In IntelliJ, open **Run → Edit Configurations → Launcher**. Under **Environment variables**, add `SPOTIFY_CLIENT_ID` and set its value to the copied Client ID. 
+4. Restart **Launcher** and play a song in Spotify.
+5. In Study Nook, open **Focus Session → Stats → Connect Spotify** and complete sign-in in the browser. Return to the app to see the current artist and your recent top artists.
 
 [Instructions for running the program.]
 
