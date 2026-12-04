@@ -52,6 +52,15 @@ import use_case.study_streak.PersistedStudyStreakInteractor;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
 import java.time.Clock;
+import java.util.UUID;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.stream.Collectors;
+import javafx.animation.KeyFrame;
+import javafx.animation.Timeline;
+import javafx.application.Platform;
+import javafx.util.Duration;
+import use_case.playback.PlaybackDataAccess;
 
 import interface_adapter.study_goal_progress.StudyGoalProgressController;
 import interface_adapter.study_goal_progress.StudyGoalProgressPresenter;
@@ -85,6 +94,10 @@ public class ContentBuilder {
     private SetStudyGoalView studyGoalView;
     private ViewStudyHistoryPanel historyView;
     private FocusSessionSaveQueue focusSaves;
+    private PlaybackSharing playbackSharing;
+    private ExecutorService playbackWrites;
+    private ExecutorService playbackReads;
+    private Timeline friendPlaybackPoll;
 
 
     public ContentBuilder(
@@ -253,7 +266,7 @@ public class ContentBuilder {
         return this;
     }
 
-    public ContentBuilder addFocusSessionView() {
+    public ContentBuilder addFocusSessionView(PlaybackDataAccess playbackData) {
 
         FocusSessionViewModel viewModel =
                 new FocusSessionViewModel();
@@ -279,12 +292,53 @@ public class ContentBuilder {
         view.getChildren().addAll(saveStatus, retry);
         view.setFocusSessionController(controller);
         view.setFocusSessionViewModel(viewModel);
+        connectPlayback(view, playbackData);
 
         FocusWeatherView combined = new FocusWeatherView(view, buildWeatherView());
 
         register("Focus Session", "focus session", combined);
 
         return this;
+    }
+
+    private void connectPlayback(FocusSessionView view, PlaybackDataAccess data) {
+        playbackWrites = Executors.newSingleThreadExecutor(command -> playbackWorker(command, "spotify-share"));
+        playbackReads = Executors.newSingleThreadExecutor(command -> playbackWorker(command, "spotify-friends"));
+        playbackSharing = new PlaybackSharing(data, UUID.randomUUID(), playbackWrites, playbackReads,
+                Platform::runLater, studySessionActive,
+                friends -> view.setFriendActivity(friends.stream()
+                        .map(friend -> friend.getUsername() + " · " + friend.getTrack())
+                        .collect(Collectors.toList())),
+                view::showFriendPlaybackError, view::showSharingStatus);
+        view.setSongSharingHandler(playbackSharing::update);
+        friendPlaybackPoll = new Timeline(new KeyFrame(Duration.seconds(30),
+                event -> playbackSharing.refreshFriends()));
+        friendPlaybackPoll.setCycleCount(Timeline.INDEFINITE);
+        view.sceneProperty().addListener((observable, previous, scene) -> {
+            if (scene == null) {
+                friendPlaybackPoll.stop();
+                playbackSharing.show(false);
+            }
+            else {
+                playbackSharing.show(true);
+                friendPlaybackPoll.playFromStart();
+            }
+        });
+    }
+
+    private static Thread playbackWorker(Runnable command, String name) {
+        Thread thread = new Thread(command, name);
+        thread.setDaemon(true);
+        return thread;
+    }
+
+    void closePlayback(Runnable afterClear) {
+        friendPlaybackPoll.stop();
+        playbackSharing.close(() -> {
+            playbackWrites.shutdown();
+            playbackReads.shutdown();
+            afterClear.run();
+        });
     }
 
     boolean hasPendingFocusSaves() {
