@@ -82,6 +82,11 @@ import interface_adapter.focus_session.FocusSessionPresenter;
 import interface_adapter.focus_session.FocusSessionViewModel;
 import use_case.focus_session.FocusSessionInteractor;
 
+import javafx.application.Platform;
+import javafx.scene.layout.Priority;
+import javafx.scene.layout.VBox;
+import view.StudyHistoryChart;
+
 
 public class ContentBuilder {
     private final SupabaseStudyDataAccessObject studyGoalDao;
@@ -251,18 +256,31 @@ public class ContentBuilder {
     }
 
     public ContentBuilder addStudyHistoryView() {
-        ViewStudyHistoryViewModel studyHistoryViewModel = new ViewStudyHistoryViewModel();
-        ViewStudyHistoryOutputBoundary presenter = new ViewStudyHistoryPresenter(studyHistoryViewModel);
-        ViewStudyHistoryInputBoundary interactor = new ViewStudyHistoryInteractor(studySessionDao, presenter);
+        ViewStudyHistoryViewModel viewModel = new ViewStudyHistoryViewModel();
+        ViewStudyHistoryOutputBoundary presenter = new ViewStudyHistoryPresenter(viewModel);
+        ViewStudyHistoryInputBoundary interactor =
+                new ViewStudyHistoryInteractor(studySessionDao, presenter);
         ViewStudyHistoryController controller = new ViewStudyHistoryController(interactor);
 
+        StudyHistoryChart chart = new StudyHistoryChart();
+        chart.setPrefHeight(260);
         SwingNode node = new SwingNode();
+
         SwingUtilities.invokeLater(() -> {
-            historyView = new ViewStudyHistoryPanel(studyHistoryViewModel, controller, studySessionActive);
+            historyView = new ViewStudyHistoryPanel(viewModel, controller, studySessionActive);
+            historyView.setOnHistoryUpdated(entries ->
+                    Platform.runLater(() -> {
+                        if (studySessionActive.getAsBoolean()) {
+                            chart.setEntries(entries);
+                        }
+                    }));
             node.setContent(historyView);
             historyView.refreshSavedStudy();
         });
-        register("Study History", ViewStudyHistoryViewModel.VIEW_NAME, node);
+
+        VBox historyPage = new VBox(8, chart, node);
+        VBox.setVgrow(node, Priority.ALWAYS);
+        register("Study History", ViewStudyHistoryViewModel.VIEW_NAME, historyPage);
         return this;
     }
 

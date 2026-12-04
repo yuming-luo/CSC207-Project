@@ -20,6 +20,9 @@ import javax.swing.table.DefaultTableCellRenderer;
 import interface_adapter.view_study_history.*;
 import use_case.view_study_history.StudyHistoryEntry;
 
+import java.util.List;
+import java.util.function.Consumer;
+
 public class ViewStudyHistoryPanel extends JPanel
         implements ViewStudyHistoryViewModelListener {
 
@@ -38,6 +41,7 @@ public class ViewStudyHistoryPanel extends JPanel
     private boolean loading;
     private boolean reload;
     private String dateError;
+    private Consumer<List<StudyHistoryEntry>> onHistoryUpdated = entries -> {};
 
     // Empty history message
     private final JLabel emptyHistoryLabel =
@@ -250,6 +254,12 @@ public class ViewStudyHistoryPanel extends JPanel
                     entry.getActiveSeconds()
             });
         }
+
+        onHistoryUpdated.accept(List.copyOf(state.getEntries()));
+    }
+
+    public void setOnHistoryUpdated(Consumer<List<StudyHistoryEntry>> onHistoryUpdated) {
+        this.onHistoryUpdated = onHistoryUpdated;
     }
 
     public String getViewName() {
