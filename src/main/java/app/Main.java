@@ -1,6 +1,7 @@
 package app;
 
 import data_access.SupabaseRestClient;
+import data_access.SupabasePlaybackDataAccess;
 import data_access.SupabaseStudyDataAccessObject;
 import okhttp3.OkHttpClient;
 import java.time.Clock;
@@ -91,7 +92,7 @@ public class Main extends Application {
         AtomicBoolean sessionActive = new AtomicBoolean(true);
         ContentBuilder builder = new ContentBuilder(content, goalDao, sessionDao,
                 () -> sessionActive.get() && userId.equals(userSession.getCurrentUserId()))
-                .addFocusSessionView()
+                .addFocusSessionView(new SupabasePlaybackDataAccess(studyClient))
                 .addStudyGoalView()
                 .addStudyHistoryView()
                 .addCalendarView(userId.toString(), calendarDao, calendarDao,
@@ -106,8 +107,10 @@ public class Main extends Application {
         AppFrame frame = new AppFrame(content, model, builder.getNavItems());
         frame.addLogoutListener(e -> {
             if (AppFrame.LOGOUT_CLICKED.equals(e.getPropertyName()) && confirmLeavingWithPendingStudy()) {
-                sessionActive.set(false);
-                new LogoutInteractor(this::showAuth, userSession, userDao::signOut).execute();
+                builder.closePlayback(() -> {
+                    sessionActive.set(false);
+                    new LogoutInteractor(this::showAuth, userSession, userDao::signOut).execute();
+                });
             }
         });
         root.getChildren().setAll(frame);

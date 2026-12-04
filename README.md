@@ -282,34 +282,32 @@ Extensions:
 - Connection failure: System displays an error and the request is not sent
 
 ### Use Case 9
-Name: View Friends' Music
+Name: Share Spotify playback with accepted friends
 
-Primary actor: Logged-in user
+Primary actor: Logged-in user with a Spotify account
 
 Preconditions:
-- User is logged in
-- User has at least one friend
-- Friends have connected their music account and enabled sharing
+- Study Nook is running with a Spotify Client ID configured
+- At least one accepted friend is signed in to view shared playback
 
 Trigger:
-- The user opens the friends activity view
+- The user opens **Focus Session → Stats → Connect Spotify**
 
-Success outcome: User sees the song each friend is currently listening to
+Success outcome: Accepted friends can see the shared song and artist in their Focus Session sidebar
 
 Main success scenario:
-1. User opens the friends screen
-2. System retrieves the current listening status of each friend
-3. System displays each friend's current song and artist next to their name
-4. User browses what their friends are listening to
-5. System updates the displayed songs as friends' listening changes
+1. The user signs in to Spotify in their browser and grants Study Nook access.
+2. While a song is playing, the current artist appears beneath the drink illustration.
+3. The Stats sidebar displays the user's top three artists over approximately the past four weeks.
+4. The user starts a Focus Session and selects **Share my current song**.
+5. Accepted friends open **Focus Session → Stats** and see the shared track under **Friends sharing playback**. They can view it without connecting Spotify.
 
 Extensions:
-- No friends: System displays a message prompting the user to add friends
-- Friend not listening: System shows the friend as not currently listening to anything
-- Friend has not connected a music account: System shows no music information for that friend
-- Friend has disabled sharing: System hides that friend's music activity
-- Refresh: User manually refreshes to retrieve the latest listening status
-- Connection failure: System displays an error and shows the last known listening status if available
+- When Spotify playback is paused or stopped, the current artist label disappears and sharing clears on the next playback refresh.
+- Playback refreshes every 30 seconds while the Focus Session screen is open. The user can also select **Refresh Spotify** to update their playback immediately.
+- Turning sharing off, pausing or ending the Focus Session, leaving the screen, or signing out clears the device's shared track when connected. Pausing retains the opt-in so sharing can resume with the timer.
+- Friend activity refreshes automatically while the Focus Session screen is open. Only current accepted friendships are eligible, and an unrefreshed track expires after 90 seconds.
+
 ---
 
 ## Minimal Viable Product (MVP)
@@ -433,9 +431,9 @@ and friend request.
 
 ### API Name: Spotify API
 
-**Documentation:**
+**Documentation:** https://developer.spotify.com/documentation/web-api
 
-**How it is used in the program:**
+**How it is used in the program:** Study Nook shows the current artist beneath the drink and the user's top three recent artists in the Stats sidebar. The desktop app uses Spotify authorization with PKCE. Supabase receives only the optional shared song and artist text for that device. Spotify credentials and tokens are not sent to Supabase.
 
 ---
 
@@ -464,6 +462,15 @@ file with these variable names:
 
 ### Run
 Run the application through its launcher class, `app.Launcher`:
+
+### Enable Spotify in IntelliJ
+
+1. Open the Study Nook app in the Spotify Developer Dashboard. The app uses the **Web API**.
+2. In the app settings, register `http://127.0.0.1:8765/spotify-callback` as a redirect URI and save it. Copy the app’s **Client ID**. Confirm that the Spotify accounts used for testing are allowed by the app configuration.
+3. In IntelliJ, open **Run → Edit Configurations → Launcher**. Under **Environment variables**, add `SPOTIFY_CLIENT_ID` and set its value to the copied Client ID. A client secret is not needed.
+4. Restart **Launcher** and play a song in Spotify.
+5. In Study Nook, open **Focus Session → Stats → Connect Spotify** and complete sign-in in the browser. Return to the app to see the current artist and your recent top artists.
+6. Friend sharing requires the reviewed [091_friend_playback.sql](src/main/resources/db/migration/091_friend_playback.sql) migration on the team's Supabase project. The migration and RPCs were tested in disposable PostgreSQL. Live Spotify integration is pending team verification.
 
 ---
 
