@@ -443,6 +443,8 @@ and friend request.
 We created our UI mock-up on Figma: https://www.figma.com/design/YSTlU7VrgzNDMusT0dzmcn/Study-Nook?node-id=1-2&t=zdmx0CAQMoOZQGze-1
 ### UML Class Diagram
 
+#### Weather Use Case
+![UML of Weathe Use Case](plantuml/weatheruml.png)
 
 ### Sequence Diagrams
 
