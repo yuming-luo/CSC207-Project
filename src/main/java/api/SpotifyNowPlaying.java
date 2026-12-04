@@ -64,7 +64,7 @@ public class SpotifyNowPlaying {
                     "redirect_uri", REDIRECT_URI,
                     "code_challenge_method", "S256",
                     "code_challenge", challenge(verifier),
-                    "scope", "user-read-currently-playing",
+                    "scope", "user-read-currently-playing user-top-read",
                     "state", state));
             openBrowser.accept("https://accounts.spotify.com/authorize?" + authorization);
             String code = callback.get(120, TimeUnit.SECONDS);
@@ -113,48 +113,76 @@ public class SpotifyNowPlaying {
             }
         }
     }
-
     public String getTrack() throws IOException, InterruptedException {
-        if (!Instant.now().isBefore(expiresAt)) {
-            if (refreshToken == null) {
-                throw new IOException("Spotify authorization expired. Reconnect to continue.");
-            }
-            requestToken(Map.of("grant_type", "refresh_token", "client_id", clientId,
-                    "refresh_token", refreshToken));
-        }
-
-        HttpRequest request = HttpRequest.newBuilder(PLAYBACK_URL).timeout(TIMEOUT)
-                .header("Authorization", "Bearer " + accessToken).build();
-        HttpResponse<String> response = http.send(request, HttpResponse.BodyHandlers.ofString());
-        if (response.statusCode() == 204) {
+        JSONObject item = getPlayingItem();
+        if (item == null) {
             return "Nothing playing";
         }
-        if (response.statusCode() == 401 || response.statusCode() == 403) {
-            throw new IOException("Spotify denied playback access. Check the app's user access and reconnect.");
+
+        String title = item.optString("name", "");
+        String artist = String.join(", ", readNames(item.optJSONArray("artists")));
+        return artist.isBlank() ? title : title + " — " + artist;
+    }
+
+    public JSONObject getPlayingItem() throws IOException, InterruptedException {
+        JSONObject playback = readSpotify(PLAYBACK_URL);
+        if (!playback.optBoolean("is_playing")) {
+            return null;
+        }
+        return playback.optJSONObject("item");
+    }
+
+    public List<String> getTopArtists() throws IOException, InterruptedException {
+        URI uri = URI.create(
+                "https://api.spotify.com/v1/me/top/artists?time_range=short_term&limit=3"
+        );
+        return readNames(readSpotify(uri).optJSONArray("items"));
+    }
+
+    public static List<String> readNames(JSONArray items) {
+        List<String> names = new ArrayList<>();
+        if (items != null) {
+            for (int i = 0; i < items.length(); i++) {
+                names.add(items.getJSONObject(i).getString("name"));
+            }
+        }
+        return names;
+    }
+
+    private JSONObject readSpotify(URI uri) throws IOException, InterruptedException {
+        if (expiresAt == null || !Instant.now().isBefore(expiresAt)) {
+            if (refreshToken == null) {
+                throw new IOException("Reconnect to Spotify.");
+            }
+            requestToken(Map.of(
+                    "grant_type", "refresh_token",
+                    "client_id", clientId,
+                    "refresh_token", refreshToken
+            ));
+        }
+
+        HttpRequest request = HttpRequest.newBuilder(uri)
+                .timeout(TIMEOUT)
+                .header("Authorization", "Bearer " + accessToken)
+                .build();
+
+        HttpResponse<String> response =
+                http.send(request, HttpResponse.BodyHandlers.ofString());
+
+        if (response.statusCode() == 204) {
+            return new JSONObject();
         }
         if (response.statusCode() == 429) {
-            throw new IOException("Spotify is limiting requests. Try again shortly.");
+            throw new IOException("Spotify is busy. Try again later.");
         }
         if (response.statusCode() != 200) {
-            throw new IOException("Spotify playback is temporarily unavailable.");
+            throw new IOException("Spotify returned HTTP " + response.statusCode()
+                    + ". Check app access and reconnect.");
         }
-
-        JSONObject playback = new JSONObject(response.body());
-        JSONObject track = playback.optJSONObject("item");
-        if (track == null || !playback.optBoolean("is_playing")) {
-            return "Nothing playing";
-        }
-
-        List<String> artists = new ArrayList<>();
-        JSONArray list = track.optJSONArray("artists");
-        if (list != null) {
-            for (int index = 0; index < list.length(); index++) {
-                artists.add(list.getJSONObject(index).getString("name"));
-            }
-        }
-        String title = track.optString("name", "Unknown track");
-        return artists.isEmpty() ? title : title + " — " + String.join(", ", artists);
+        return new JSONObject(response.body());
     }
+
+
 
     private void requestToken(Map<String, String> values) throws IOException, InterruptedException {
         HttpRequest request = HttpRequest.newBuilder(TOKEN_URL).timeout(TIMEOUT)

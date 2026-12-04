@@ -55,6 +55,9 @@ public class FocusSessionView extends VBox implements PropertyChangeListener{
     private final CheckBox shareSongBox = new CheckBox("Share my current song");
 
     private Integer nextBreakSeconds;
+    private Consumer<String> playbackSharing;
+    private SessionState sharingState;
+    private final Label sharingStatus = new Label();
 
     public FocusSessionView() {
         setSpacing(20);
@@ -230,10 +233,12 @@ public class FocusSessionView extends VBox implements PropertyChangeListener{
     }
     private ScrollPane createStatsSidebar(Button closeButton) {
         Label statsHeading = sidebarHeading("Session stats");
-        Label friendsHeading = sidebarHeading("Friends studying now");
+        Label friendsHeading = sidebarHeading("Friends sharing playback");
         Label artistsHeading = sidebarHeading("Your top Spotify artists");
 
+
         friendsLabel.setWrapText(true);
+        sharingStatus.setWrapText(true);
         topArtistsLabel.setWrapText(true);
 
         sessionProgressBar.setMaxWidth(Double.MAX_VALUE);
@@ -248,8 +253,8 @@ public class FocusSessionView extends VBox implements PropertyChangeListener{
                 closeButton,
                 statsHeading, sessionTimeLabel, progressLabel, sessionProgressBar, todayLabel,
                 friendsHeading, friendsLabel,
-                artistsHeading, new Label("Past 4 weeks"), topArtistsLabel,
-                shareSongBox
+                artistsHeading, new Label("Past 4 weeks"), topArtistsLabel, new SpotifyControls(this, this::onSpotifyPlayback, this::setTopArtists),
+                shareSongBox, sharingStatus
         );
         sidebarContent.setStyle("-fx-padding: 16; -fx-background-color: #FAF8F0;");
 
@@ -293,6 +298,14 @@ public class FocusSessionView extends VBox implements PropertyChangeListener{
         }
     }
 
+    private String currentSpotifySong = "";
+
+    private void onSpotifyPlayback(String artist, String song) {
+        setCurrentArtist(artist);
+        currentSpotifySong = song;
+        publishPlayback();
+    }
+
     // Call these methods on the JavaFX application thread when data is available.
     public void setCurrentArtist(String artistName) {
         boolean playing = artistName != null && !artistName.isBlank();
@@ -306,7 +319,7 @@ public class FocusSessionView extends VBox implements PropertyChangeListener{
 
     public void setFriendActivity(List<String> rows) {
         friendsLabel.setText(rows.isEmpty()
-                ? "No friends studying now"
+                ? "No friends sharing playback"
                 : String.join("\n", rows));
     }
 
@@ -324,13 +337,44 @@ public class FocusSessionView extends VBox implements PropertyChangeListener{
         }
     }
 
-    public void setSongSharingHandler(Consumer<Boolean> handler) {
-        shareSongBox.setSelected(false);
-        shareSongBox.setDisable(handler == null);
-        shareSongBox.setOnAction(handler == null
-                ? null
-                : event -> handler.accept(shareSongBox.isSelected()));
+    public void setSongSharingHandler(Consumer<String> handler) {
+        playbackSharing = handler;
+        shareSongBox.setOnAction(event -> {
+            updateSharingControl();
+            publishPlayback();
+        });
+        sceneProperty().addListener((observable, previous, scene) -> {
+            if (scene == null) {
+                shareSongBox.setSelected(false);
+                currentSpotifySong = "";
+                sharingStatus.setText("");
+            }
+            updateSharingControl();
+        });
+        updateSharingControl();
     }
+
+    public void showFriendPlaybackError() {
+        friendsLabel.setText("Friend activity unavailable");
+    }
+
+    public void showSharingStatus(String message) {
+        sharingStatus.setText(message);
+    }
+
+    private void publishPlayback() {
+        if (playbackSharing != null && getScene() != null) {
+            boolean canPublish = shareSongBox.isSelected() && sharingState == SessionState.RUNNING;
+            playbackSharing.accept(canPublish && !currentSpotifySong.isBlank() ? currentSpotifySong : null);
+        }
+    }
+
+    private void updateSharingControl() {
+        boolean selectable = sharingState == SessionState.RUNNING
+                || (sharingState == SessionState.PAUSED && shareSongBox.isSelected());
+        shareSongBox.setDisable(playbackSharing == null || getScene() == null || !selectable);
+    }
+
     public void setFocusSessionController(FocusSessionController focusSessionController) {
         this.focusSessionController = focusSessionController;
     }
@@ -345,6 +389,14 @@ public class FocusSessionView extends VBox implements PropertyChangeListener{
         FocusSessionState state = focusSessionViewModel.getState();
 
         updateSessionStats(state.getTimerMode(), state.getElapsedSeconds(), state.getRemainingSeconds());
+        if (sharingState != state.getSessionState()) {
+            sharingState = state.getSessionState();
+            if (sharingState != SessionState.RUNNING && sharingState != SessionState.PAUSED) {
+                shareSongBox.setSelected(false);
+            }
+            updateSharingControl();
+            publishPlayback();
+        }
 
         int seconds;
 
