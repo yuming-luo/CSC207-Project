@@ -96,8 +96,13 @@ public class FocusSessionView extends VBox implements PropertyChangeListener{
         );
         selectors.setAlignment(Pos.CENTER);
 
+        drinkIllustration.setScaleX(1.4);
+        drinkIllustration.setScaleY(1.4);
+
+        javafx.scene.Group enlargedIllustration = new javafx.scene.Group(drinkIllustration);
+
         getChildren().addAll(
-                title, timerLabel, drinkIllustration, pauseTimerLabel, selectors, buttons);
+                title, timerLabel, enlargedIllustration, pauseTimerLabel, selectors, buttons);
         pauseButton.setDisable(true);
         resumeButton.setDisable(true);
         endButton.setDisable(true);
