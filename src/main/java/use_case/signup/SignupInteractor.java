@@ -36,30 +36,35 @@ public class SignupInteractor implements SignupInputBoundary {
             return;
         }
 
-        // Check whether the username already exists
-        if (userDataAccessObject.existsByName(inputData.getUsername())) {
-            signupPresenter.prepareFailView("Username already exists.");
-        }
+        try {
 
-        // Check whether the passwords match
-        else if (!inputData.getPassword().equals(
-                inputData.getRepeatPassword())) {
-            signupPresenter.prepareFailView("Passwords do not match.");
-        }
+            if (!inputData.getPassword().equals(
+                    inputData.getRepeatPassword())) {
 
-        // Create and save the new user
-        else {
+                signupPresenter.prepareFailView(
+                        "Passwords do not match.");
+                return;
+            }
+
             User user = userFactory.create(
                     inputData.getUsername(),
                     inputData.getPassword()
             );
 
-            userDataAccessObject.save(user);
+            if (!userDataAccessObject.register(user)) {
+                signupPresenter.prepareFailView("Username already exists.");
+                return;
+            }
 
             SignupOutputData outputData =
                     new SignupOutputData(user.getUsername());
 
             signupPresenter.prepareSuccessView(outputData);
+
+        } catch (IllegalStateException e) {
+
+            signupPresenter.prepareFailView(
+                    "Unable to register user. Please try again.");
         }
     }
 }

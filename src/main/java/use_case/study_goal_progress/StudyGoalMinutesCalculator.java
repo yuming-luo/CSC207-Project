@@ -56,17 +56,17 @@ public class StudyGoalMinutesCalculator {
                             DayOfWeek.SUNDAY));
         }
 
-        int totalMinutes = 0;
+        long totalSeconds = 0;
 
         for (StudyHistoryEntry entry : dataAccess.getCompletedSessions()) {
             LocalDate sessionDate = entry.getStartTime().toLocalDate();
 
             if (!sessionDate.isBefore(startDate)
                     && !sessionDate.isAfter(endDate)) {
-                totalMinutes += entry.getDurationMinutes();
+                totalSeconds += entry.getActiveSeconds();
             }
         }
 
-        return totalMinutes;
+        return Math.toIntExact(totalSeconds / 60);
     }
 }

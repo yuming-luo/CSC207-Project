@@ -1,65 +1,137 @@
+
 package view;
 
-import java.awt.BorderLayout;
-import java.awt.FlowLayout;
 import java.beans.PropertyChangeEvent;
 import java.beans.PropertyChangeListener;
-
-import javax.swing.JButton;
-import javax.swing.JLabel;
-import javax.swing.JPanel;
-import javax.swing.SwingConstants;
 
 import interface_adapter.login.LoginState;
 import interface_adapter.login.LoginViewModel;
 import interface_adapter.logout.LogoutController;
+import interface_adapter.logged_in.ChangePasswordController;
+import interface_adapter.logged_in.LoggedInState;
+import interface_adapter.logged_in.LoggedInViewModel;
+import interface_adapter.logged_in.LoggedInViewModelListener;
 
-public class LoggedInView extends JPanel implements PropertyChangeListener {
+import javafx.geometry.Pos;
+import javafx.scene.control.Alert;
+import javafx.scene.control.Button;
+import javafx.scene.control.Label;
+import javafx.scene.control.PasswordField;
+import javafx.scene.layout.VBox;
+
+public class LoggedInView extends VBox
+        implements PropertyChangeListener,
+        LoggedInViewModelListener {
 
     public static final String VIEW_NAME = "logged in";
 
     private final LoginViewModel loginViewModel;
-    private final JLabel welcomeLabel = new JLabel("", SwingConstants.CENTER);
+    private final LoggedInViewModel loggedInViewModel;
 
-    public LoggedInView(LoginViewModel loginViewModel,
-                        LogoutController logoutController) {
+    private final Label welcomeLabel = new Label();
+    private final PasswordField passwordField = new PasswordField();
+
+    public LoggedInView(
+            LoginViewModel loginViewModel,
+            LogoutController logoutController,
+            LoggedInViewModel loggedInViewModel,
+            ChangePasswordController changePasswordController) {
 
         this.loginViewModel = loginViewModel;
+        this.loggedInViewModel = loggedInViewModel;
 
-        setLayout(new BorderLayout());
+        setSpacing(15);
+        setAlignment(Pos.CENTER);
 
-        // Display the current username
-        add(welcomeLabel, BorderLayout.CENTER);
+        passwordField.setPromptText("New Password");
+        passwordField.setMaxWidth(250);
 
-        // Create logout button
-        JButton logoutButton = new JButton("Log Out");
-        logoutButton.addActionListener(e -> logoutController.execute());
+        Button changePasswordButton =
+                new Button("Change Password");
 
-        JPanel buttonPanel = new JPanel(new FlowLayout());
-        buttonPanel.add(logoutButton);
+        changePasswordButton.setOnAction(e -> {
 
-        add(buttonPanel, BorderLayout.SOUTH);
+            if (!loginViewModel.getState().isLoggedIn()) {
+                return;
+            }
+
+            changePasswordController.execute(passwordField.getText());
+        });
+
+        Button logoutButton = new Button("Log Out");
+
+        logoutButton.setOnAction(e ->
+                logoutController.execute());
+
+        getChildren().addAll(
+                welcomeLabel,
+                passwordField,
+                changePasswordButton,
+                logoutButton
+        );
 
         loginViewModel.addPropertyChangeListener(this);
+        loggedInViewModel.addListener(this);
 
         updateView();
     }
 
     private void updateView() {
+
         LoginState state = loginViewModel.getState();
+        LoggedInState loggedInState = new LoggedInState();
 
         if (state.isLoggedIn()) {
-            welcomeLabel.setText("Welcome, " + state.getUsername() + "!");
+            loggedInState.setUsername(state.getUsername());
         }
-        else {
+
+        loggedInViewModel.setState(loggedInState);
+        loggedInViewModel.notifyStateChanged();
+    }
+
+    @Override
+    public void propertyChange(PropertyChangeEvent event) {
+
+        if ("state".equals(event.getPropertyName())) {
+            updateView();
+        }
+    }
+
+    @Override
+    public void stateChanged() {
+
+        passwordField.clear();
+
+        if (loginViewModel.getState().isLoggedIn()) {
+            welcomeLabel.setText(
+                    "Welcome, "
+                            + loggedInViewModel.getState().getUsername()
+                            + "!"
+            );
+        } else {
             welcomeLabel.setText("");
         }
     }
 
     @Override
-    public void propertyChange(PropertyChangeEvent event) {
-        if ("state".equals(event.getPropertyName())) {
-            updateView();
+    public void passwordChanged() {
+
+        String error =
+                loggedInViewModel.getState().getPasswordError();
+
+        if (error == null) {
+
+            Alert alert = new Alert(Alert.AlertType.INFORMATION);
+            alert.setContentText("Password changed successfully!");
+            alert.show();
+
+            passwordField.clear();
+
+        } else {
+
+            Alert alert = new Alert(Alert.AlertType.ERROR);
+            alert.setContentText(error);
+            alert.show();
         }
     }
 

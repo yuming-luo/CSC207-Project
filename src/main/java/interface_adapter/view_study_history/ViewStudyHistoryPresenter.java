@@ -23,7 +23,7 @@ public class ViewStudyHistoryPresenter
         state.setError(null); // Clear any previous error after successful retrieval
 
         viewModel.setState(state);
-        viewModel.firePropertyChanged();
+        viewModel.notifyStateChanged();
     }
 
     @Override
@@ -35,6 +35,6 @@ public class ViewStudyHistoryPresenter
         state.setError(errorMessage);
 
         viewModel.setState(state);
-        viewModel.firePropertyChanged();
+        viewModel.notifyStateChanged();
     }
 }
