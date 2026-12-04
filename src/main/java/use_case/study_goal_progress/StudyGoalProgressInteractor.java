@@ -3,9 +3,8 @@ package use_case.study_goal_progress;
 import entity.GoalType;
 import entity.StudyGoal;
 import entity.StudyGoalProgress;
-import use_case.set_study_goal.SetStudyGoalDataAccessInterface;
-
 import java.time.LocalDate;
+import use_case.set_study_goal.SetStudyGoalDataAccessInterface;
 
 /**
  * Interactor for retrieving and calculating study goal progress.
