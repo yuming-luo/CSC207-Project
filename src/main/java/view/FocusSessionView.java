@@ -21,6 +21,13 @@ import java.beans.PropertyChangeEvent;
 import entity.FocusSession.SessionState;
 import interface_adapter.focus_session.FocusSessionState;
 import javafx.scene.control.TextField;
+import javafx.scene.control.CheckBox;
+import javafx.scene.control.ProgressBar;
+import javafx.scene.control.ScrollPane;
+import javafx.scene.layout.Priority;
+
+import java.util.List;
+import java.util.function.Consumer;
 
 public class FocusSessionView extends VBox implements PropertyChangeListener{
 
@@ -37,6 +44,17 @@ public class FocusSessionView extends VBox implements PropertyChangeListener{
     private final Timeline timeline;
     private FocusSessionViewModel focusSessionViewModel;
     private final DrinkIllustration drinkIllustration = new DrinkIllustration();
+    private final Label currentArtistLabel = new Label();
+    private final Label sessionTimeLabel = new Label("This session · 00:00");
+    private final Label progressLabel = new Label("Progress · 0%");
+    private final ProgressBar sessionProgressBar = new ProgressBar(0);
+
+    private final Label todayLabel = new Label("Focused today · Unavailable");
+    private final Label friendsLabel = new Label("Friend activity unavailable");
+    private final Label topArtistsLabel = new Label("Spotify rankings unavailable");
+    private final CheckBox shareSongBox = new CheckBox("Share my current song");
+
+    private Integer nextBreakSeconds;
 
     public FocusSessionView() {
         setSpacing(20);
@@ -96,8 +114,58 @@ public class FocusSessionView extends VBox implements PropertyChangeListener{
         );
         selectors.setAlignment(Pos.CENTER);
 
-        getChildren().addAll(
-                title, timerLabel, drinkIllustration, pauseTimerLabel, selectors, buttons);
+        drinkIllustration.setScaleX(1.4);
+        drinkIllustration.setScaleY(1.4);
+
+        javafx.scene.Group enlargedIllustration = new javafx.scene.Group(drinkIllustration);
+
+        // Only show this line when Spotify supplies a currently playing artist.
+        currentArtistLabel.setVisible(false);
+        currentArtistLabel.managedProperty().bind(currentArtistLabel.visibleProperty());
+        currentArtistLabel.setStyle("-fx-text-fill: #516047; -fx-font-style: italic;");
+
+        VBox focusArea = new VBox(
+                12, title, timerLabel, enlargedIllustration, currentArtistLabel,
+                pauseTimerLabel, selectors, buttons
+        );
+        focusArea.setAlignment(Pos.CENTER);
+
+        ScrollPane focusScroll = new ScrollPane(focusArea);
+        focusScroll.setFitToWidth(true);
+        focusScroll.setFitToHeight(true);
+        focusScroll.setMinWidth(0);
+        focusScroll.setStyle("-fx-background: transparent; -fx-background-color: transparent;");
+
+// The sidebar starts closed.
+        Button openStatsButton = new Button("Stats");
+        Button closeStatsButton = new Button("Close stats");
+        ScrollPane sidebar = createStatsSidebar(closeStatsButton);
+        sidebar.setVisible(false);
+        sidebar.managedProperty().bind(sidebar.visibleProperty());
+
+        HBox toolbar = new HBox(openStatsButton);
+        toolbar.setAlignment(Pos.CENTER_RIGHT);
+        toolbar.visibleProperty().bind(sidebar.visibleProperty().not());
+        toolbar.managedProperty().bind(toolbar.visibleProperty());
+
+        openStatsButton.setOnAction(event -> {
+            sidebar.setVisible(true);
+            closeStatsButton.requestFocus();
+        });
+
+        closeStatsButton.setOnAction(event -> {
+            sidebar.setVisible(false);
+            openStatsButton.requestFocus();
+        });
+
+        HBox body = new HBox(12, focusScroll, sidebar);
+        HBox.setHgrow(focusScroll, Priority.ALWAYS);
+        VBox.setVgrow(body, Priority.ALWAYS);
+        getChildren().addAll(toolbar, body);
+
+// Update the sidebar preview when switching between countdown and stopwatch.
+        modeSelector.valueProperty().addListener((observable, oldMode, newMode) ->
+                updateSessionStats(newMode, 0, 0));
         pauseButton.setDisable(true);
         resumeButton.setDisable(true);
         endButton.setDisable(true);
@@ -160,6 +228,109 @@ public class FocusSessionView extends VBox implements PropertyChangeListener{
         });
 
     }
+    private ScrollPane createStatsSidebar(Button closeButton) {
+        Label statsHeading = sidebarHeading("Session stats");
+        Label friendsHeading = sidebarHeading("Friends studying now");
+        Label artistsHeading = sidebarHeading("Your top Spotify artists");
+
+        friendsLabel.setWrapText(true);
+        topArtistsLabel.setWrapText(true);
+
+        sessionProgressBar.setMaxWidth(Double.MAX_VALUE);
+        sessionProgressBar.setStyle("-fx-accent: #8B9F75;");
+        sessionProgressBar.managedProperty().bind(sessionProgressBar.visibleProperty());
+
+        // Sharing becomes available once a handler is connected.
+        shareSongBox.setDisable(true);
+
+        VBox sidebarContent = new VBox(
+                10,
+                closeButton,
+                statsHeading, sessionTimeLabel, progressLabel, sessionProgressBar, todayLabel,
+                friendsHeading, friendsLabel,
+                artistsHeading, new Label("Past 4 weeks"), topArtistsLabel,
+                shareSongBox
+        );
+        sidebarContent.setStyle("-fx-padding: 16; -fx-background-color: #FAF8F0;");
+
+        ScrollPane sidebar = new ScrollPane(sidebarContent);
+        sidebar.setFitToWidth(true);
+        sidebar.setPrefWidth(240);
+        sidebar.setMaxWidth(240);
+        return sidebar;
+    }
+
+    private Label sidebarHeading(String text) {
+        Label heading = new Label(text);
+        heading.setStyle(
+                "-fx-font-size: 16px; -fx-font-weight: bold; -fx-text-fill: #43583A;"
+        );
+        return heading;
+    }
+
+    private void updateSessionStats(TimerMode mode, int elapsedSeconds, int remainingSeconds) {
+        sessionTimeLabel.setText("This session · " + formatTime(elapsedSeconds));
+
+        boolean countdown = mode == TimerMode.COUNT_DOWN;
+        sessionProgressBar.setVisible(countdown);
+
+        if (countdown) {
+            double total = (double) elapsedSeconds + remainingSeconds;
+            double fraction = total > 0 ? elapsedSeconds / total : 0;
+
+            sessionProgressBar.setProgress(fraction);
+            progressLabel.setText("Progress · " + Math.round(fraction * 100) + "%");
+        } else {
+            updateNextBreakLabel();
+        }
+    }
+
+    private void updateNextBreakLabel() {
+        if (nextBreakSeconds == null) {
+            progressLabel.setText("Next break · Unscheduled");
+        } else {
+            progressLabel.setText("Next break in · " + formatTime(nextBreakSeconds));
+        }
+    }
+
+    // Call these methods on the JavaFX application thread when data is available.
+    public void setCurrentArtist(String artistName) {
+        boolean playing = artistName != null && !artistName.isBlank();
+        currentArtistLabel.setText(playing ? "♫ Listening to " + artistName : "");
+        currentArtistLabel.setVisible(playing);
+    }
+
+    public void setFocusedTodaySeconds(int seconds) {
+        todayLabel.setText("Focused today · " + formatTime(seconds));
+    }
+
+    public void setFriendActivity(List<String> rows) {
+        friendsLabel.setText(rows.isEmpty()
+                ? "No friends studying now"
+                : String.join("\n", rows));
+    }
+
+    public void setTopArtists(List<String> names) {
+        List<String> firstThree = names.subList(0, Math.min(3, names.size()));
+        topArtistsLabel.setText(firstThree.isEmpty()
+                ? "No top artists yet"
+                : String.join("\n", firstThree));
+    }
+
+    public void setNextBreakSeconds(Integer seconds) {
+        nextBreakSeconds = seconds;
+        if (!sessionProgressBar.isVisible()) {
+            updateNextBreakLabel();
+        }
+    }
+
+    public void setSongSharingHandler(Consumer<Boolean> handler) {
+        shareSongBox.setSelected(false);
+        shareSongBox.setDisable(handler == null);
+        shareSongBox.setOnAction(handler == null
+                ? null
+                : event -> handler.accept(shareSongBox.isSelected()));
+    }
     public void setFocusSessionController(FocusSessionController focusSessionController) {
         this.focusSessionController = focusSessionController;
     }
@@ -172,6 +343,8 @@ public class FocusSessionView extends VBox implements PropertyChangeListener{
     @Override
     public void propertyChange(PropertyChangeEvent evt) {
         FocusSessionState state = focusSessionViewModel.getState();
+
+        updateSessionStats(state.getTimerMode(), state.getElapsedSeconds(), state.getRemainingSeconds());
 
         int seconds;
 
