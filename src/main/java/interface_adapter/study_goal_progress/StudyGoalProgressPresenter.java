@@ -46,11 +46,9 @@ public class StudyGoalProgressPresenter
         if (!outputData.isGoalExists()) {
             message = "No " + outputData.getGoalType()
                     + " study goal set.";
-        }
-        else if (outputData.isGoalMet()) {
+        } else if (outputData.isGoalMet()) {
             message = "Goal met!";
-        }
-        else {
+        } else {
             int remainingMinutes = outputData.getTargetMinutes()
                     - outputData.getCompletedMinutes();
 

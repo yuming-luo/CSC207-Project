@@ -1,10 +1,9 @@
 package use_case.study_goal_progress;
 
+import entity.GoalType;
 import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.temporal.TemporalAdjusters;
-
-import entity.GoalType;
 import use_case.view_study_history.StudyHistoryEntry;
 import use_case.view_study_history.StudySessionDataAccessInterface;
 

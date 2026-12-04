@@ -1,9 +1,8 @@
 package interface_adapter.study_goal_progress;
 
 import entity.GoalType;
-import use_case.study_goal_progress.StudyGoalProgressInputBoundary;
-
 import java.time.LocalDate;
+import use_case.study_goal_progress.StudyGoalProgressInputBoundary;
 
 /**
  * Controller for requesting study goal progress.
