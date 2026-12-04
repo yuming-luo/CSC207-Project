@@ -1,4 +1,4 @@
-# Project Name
+# Study Nook
 
 ## Team Information
 
@@ -62,20 +62,17 @@ Trigger:
 
 Success outcome: Study session finishes and is recorded into study history
 
-Main success scenario: 
-1. User sets duration of their study
-2. User selects a drink from a menu of drinks
-3. User click starts
-4. Drink decreases relative to timer
-5. Timer reaches zero
-6. Study session recorded into history
+Main success scenario:
+1. The user selects a drink and timer mode
+2. The user starts a focus session
+3. The user can pause and resume the session
+4. The session ends manually, through countdown completion or through the pause timeout
+5. The system records the active study time, excluding paused time
+6. The system saves the session and updates Study History, goal progress, streaks and achievements accordingly
 
 Extensions: 
-- Invalid time: prompt user to set time again
-- Pause: User pauses the time and animation. Pause time lasts for 15 minutes, and user must choose to resume their study session within this time or let the pause time out.
-- Resume: User restarts the timer after pausing
-- Early termination: User ends the study session before set time and session is recorded as interrupted
-- Pause timeout: User chooses to pause study session and the pause timer runs out so the study session automatically terminates and saves
+- No active study time is recorded: the session is not saved
+- Saving fails: the user can retry without creating a duplicate session
 ### Use Case 2
 Name: Study goal
 
@@ -90,18 +87,22 @@ Trigger:
 Success outcome: Progress of daily goal completion is displayed
 
 Main success scenario:
-1. User opens daily goal section
-2. User enters daily or weekly target number of study hours
-3. System validates input
-4. System saves input
-5. System retrieves record of study session
-6. System calculates progress towards goal
-7. System displays progress to user
+
+1. The user selects a daily or weekly goal
+2. The user enters their target study time in minutes and saves the goal
+3. The user completes Focus Sessions
+4. The system automatically updates their goal progress based on their accumulated active study time
+5. The system displays the completed minutes, target minutes, progress percentage and remaining minutes
+6. The system displays the user's current streak, longest streak and achievements
 
 Extensions:
-- Invalid input: prompt user to input again
-- Edit goal: user changes the target
-- Completed goal: user reaches the goal
+* Edit goal: goal is modified
+* Delete goal: existing goal is deleted 
+* Invalid target values: system notifies user of invalid input 
+* Target reached: system displays that the goal has been met 
+* Missing a daily goal: breaks the current streak (previously unlocked achievements remain unlocked)
+
+
 ### Use Case 3
 Name: Study history and statistics
 
@@ -148,8 +149,7 @@ Main success scenario:
 3. System sends a request to an external weather API.
 4. System receives and interprets the weather information.
 5. System categorizes the weather into "sunny", "cloudy", "rainy" and "snowy".
-6. Application updates the background to match the weather conditions.
-7. Application displays the weather description and temperature.
+6. Application updates the background of focus session to match the weather conditions.
 
 Extensions:
 - Invalid city: System asks the user to enter another location.
@@ -158,38 +158,66 @@ Extensions:
 - Slow API response: The timer remains responsive while weather data is loading.
 
 ### Use Case 5
-Name: Authentication
+Name: Sign Up
 
-Primary actor: User (new or returning)
+Primary actor: New user
 
 Preconditions:
-- User is not currently logged in
-- User is on the authentication screen
-  Trigger:
-- The user submits their credentials to sign up or log in
-  Success outcome: User is authenticated and can access their saved study history and study goals
+- User does not have an account
+- User is on the sign-up screen
+
+Trigger:
+- The user enters their account details and submits the sign-up form
+
+Success outcome: A new account is created and the user is logged in with an empty study history and no study goals
 
 Main success scenario:
-1. User opens the authentication screen
-2. User chooses to log in
-3. User enters their username/email and password
-4. User clicks log in
-5. System verifies the credentials
-6. System loads the user's study history and study goals
-7. User is taken to the home screen
-   Extensions:
-- New user (create account): User chooses sign up instead of log in, enters a username/email and password, and confirms the password. System validates the details, creates the account, and logs the user in with an empty study history and no study goals
+1. User opens the sign-up screen
+2. User enters a username/email and password
+3. User confirms their password
+4. User clicks sign up
+5. System validates the details and confirms no account already exists with them
+6. System creates the account
+7. User is logged in and taken to the home screen
+
+Extensions:
 - Missing fields: System highlights the empty fields and prompts the user to fill them in
 - Invalid email or username: System displays an error and asks the user to enter a valid one
 - Weak password: System explains the password requirements and prompts the user to choose a new password
 - Passwords do not match: System displays an error and prompts the user to re-enter the confirmation
-- Account already exists: During sign up, system informs the user and offers to take them to the login screen
-- Incorrect credentials: During login, system displays an error and prompts the user to try again
-- Account not found: During login, system informs the user and offers to take them to the sign-up screen
-- Connection failure: System displays an error and the user can retry
-- Log out: User ends their session and is returned to the authentication screen, and their data is saved to their account
+- Account already exists: System informs the user and offers to take them to the login screen
+- Connection failure: System displays an error and the user can retry sign-up
 
 ### Use Case 6
+Name: Login
+
+Primary actor: Registered user
+
+Preconditions:
+- User has an existing account
+- User is not currently logged in
+
+Trigger:
+- The user enters their credentials and clicks log in
+
+Success outcome: User is authenticated and can access their saved study history and study goals
+
+Main success scenario:
+1. User opens the login screen
+2. User enters their username/email and password
+3. User clicks log in
+4. System verifies the credentials
+5. System loads the user's study history and study goals
+6. User is taken to the home screen
+
+Extensions:
+- Missing fields: System prompts the user to fill in both fields
+- Incorrect credentials: System displays an error and prompts the user to try again
+- Account not found: System informs the user and offers to take them to the sign-up screen
+- Connection failure: System displays an error and the user can retry
+- Log out: User ends their session and is returned to the login screen
+
+### Use Case 7
 Name: View External Calendar Schedule
 
 Primary actor: Logged-in user
@@ -209,17 +237,18 @@ Main success scenario:
 5. System retrieves the user's calendar events
 6. System displays the events in the schedule view
 7. User reviews their free and busy times to plan a study session
-   Extensions:
+
+Extensions:
 - Already connected: System skips the authorization steps and loads the events directly
 - Access denied: User declines permission, so the system displays a message explaining that the schedule cannot be shown without access
 - No events: System displays an empty schedule and indicates the user is free
-- Change date range: User switches between day, week, or month views and the system reloads the events
+- Change date range: User switches between upcoming and date range views and the system reloads the events
 - Refresh: User manually refreshes the schedule to retrieve the latest events
 - Expired authorization: System prompts the user to reconnect their calendar account
 - Connection failure: System displays an error and shows the last retrieved schedule if available
-- Disconnect: User removes the calendar connection and stored events are cleared
+- Disconnect: User removes the calendar connection but stored events remain
 
-### Use Case 7
+### Use Case 8
 Name: Add Friend
 
 Primary actor: Logged-in user sending a friend request
@@ -235,7 +264,7 @@ Success outcome: The other user accepts the request and both users appear in eac
 
 Main success scenario:
 1. User opens the friends screen
-2. User searches for another user by username or email
+2. User searches for another user by username
 3. System displays the matching user
 4. User clicks add friend
 5. System sends a friend request to the other user
@@ -249,11 +278,10 @@ Extensions:
 - Already friends: System informs the user and does not send another request
 - Request already pending: System informs the user that a request has already been sent
 - Request declined: The other user declines and no friendship is created
-- Cancel request: User withdraws a pending request before it is accepted
 - Remove friend: User removes an existing friend and both users are removed from each other's friends lists
 - Connection failure: System displays an error and the request is not sent
 
-### Use Case 8
+### Use Case 9
 Name: View Friends' Music
 
 Primary actor: Logged-in user
@@ -296,8 +324,8 @@ Extensions:
 ## Other Use Cases
 | Team Member | Use Case |
 |-------------|--------------|
-| Theint Thin Zar Thu | Friend Request + Calendar |
-| Onyx | Calendar |
+| Theint Thin Zar Thu | Friend Request + Calendar(UI & Use Case) |
+| Onyx | Calendar(OAuth & API) |
 | Melody Luo | Friend Music Viewing |
 | Rolly Gao | Authentication |
 
@@ -423,13 +451,19 @@ We created our UI mock-up on Figma: https://www.figma.com/design/YSTlU7VrgzNDMus
 ---
 
 ## How to Run
+### Prerequisites
+- Java 11 (JDK 11)
+- Apache Maven 3.9+
 
-Configure API key and path to credentials file into environmental variables of [Launcher](src/main/java/app/Launcher.java)
+### Config
+
+Configure API key and path to credentials file into environmental variables of [app.Launcher](src/main/java/app/Launcher.java)
 file with these variable names:
 
 `key="..." ; STUDYNOOK_GOOGLE_CREDENTIALS = "path to file"`
 
-Run [Launcher](src/main/java/app/Launcher.java).
+### Run
+Run the application through its launcher class, `app.Launcher`:
 
 ---
 
