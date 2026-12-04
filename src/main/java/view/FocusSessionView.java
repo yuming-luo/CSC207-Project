@@ -233,6 +233,7 @@ public class FocusSessionView extends VBox implements PropertyChangeListener{
         Label friendsHeading = sidebarHeading("Friends studying now");
         Label artistsHeading = sidebarHeading("Your top Spotify artists");
 
+
         friendsLabel.setWrapText(true);
         topArtistsLabel.setWrapText(true);
 
@@ -248,7 +249,7 @@ public class FocusSessionView extends VBox implements PropertyChangeListener{
                 closeButton,
                 statsHeading, sessionTimeLabel, progressLabel, sessionProgressBar, todayLabel,
                 friendsHeading, friendsLabel,
-                artistsHeading, new Label("Past 4 weeks"), topArtistsLabel,
+                artistsHeading, new Label("Past 4 weeks"), topArtistsLabel, new SpotifyControls(this, this::onSpotifyPlayback, this::setTopArtists),
                 shareSongBox
         );
         sidebarContent.setStyle("-fx-padding: 16; -fx-background-color: #FAF8F0;");
@@ -291,6 +292,13 @@ public class FocusSessionView extends VBox implements PropertyChangeListener{
         } else {
             progressLabel.setText("Next break in · " + formatTime(nextBreakSeconds));
         }
+    }
+
+    private String currentSpotifySong = "";
+
+    private void onSpotifyPlayback(String artist, String song) {
+        setCurrentArtist(artist);
+        currentSpotifySong = song;
     }
 
     // Call these methods on the JavaFX application thread when data is available.
